@@ -284,7 +284,9 @@ Details: [setup-log.md §5 and §10](.claude/skills/hacktor-watch-mentor/referen
 - Other firmware: https://github.com/radupascale/smartwatch-licenta · NuttX port: https://github.com/radupascale/hectorwatch-nuttx
 
 **Zephyr**
-- Docs: https://docs.zephyrproject.org/4.4.0/
+- Docs: https://docs.zephyrproject.org/4.4.0/ · [Beyond the Getting Started Guide](https://docs.zephyrproject.org/latest/develop/beyond-GSG.html)
+- [Zephyr RTOS Workspace Setup Cheat Sheet](https://mcuoneclipse.com/2026/11/13/zephyr-rtos-workspace-setup-cheat-sheet-west-sdk-python-build-tools/) (MCU on Eclipse, Nov 2026): the same setup flow, compared step by step with ours in [setup-log §16](.claude/skills/hacktor-watch-mentor/references/setup-log.md)
+- [Practical Zephyr](https://interrupt.memfault.com/blog/practical_zephyr_basics) (Martin Lampacher, Memfault Interrupt blog): a tutorial series, recommended by the cheat sheet
 - ESP32 emulator: https://github.com/espressif/esp-emulator · [support matrix](https://github.com/espressif/esp-emulator/blob/main/docs/guides/FEATURES.md#support-matrix) · [browser version](https://espressif.github.io/esp-emulator/)
 - *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt): [book page](https://www.packtpub.com/en-us/product/zephyr-rtos-cookbook-9781807429164) · [code samples](https://github.com/PacktPublishing/Zephyr-RTOS-Cookbook) · local copy in `backup/` (not committed)
 

@@ -649,3 +649,87 @@ grep -E "^CONFIG_" ~/zephyrproject/build-hacktor/zephyr/.config | less   # every
 ```
 
 `device list` and `i2c scan` on the watch then show whether the real hardware matches that file.
+
+---
+
+## 16. Compared with the MCU on Eclipse workspace cheat sheet (2026-12-10)
+
+Source: Erich Styger, [*Zephyr RTOS Workspace Setup Cheat Sheet*](https://mcuoneclipse.com/2026/11/13/zephyr-rtos-workspace-setup-cheat-sheet-west-sdk-python-build-tools/)
+(2026-11-13, Ubuntu, NXP boards, Zephyr 4.5). It describes the same workspace flow as this log. Nothing in it had to change here;
+these are the parts that add something.
+
+### Same steps, our version
+
+| Article (Ubuntu) | This Mac | Section |
+|---|---|---|
+| `apt install cmake ninja-build gperf ccache device-tree-compiler …` | `brew install dtc wget ccache libmagic xz` (rest already installed) | §1 |
+| `python3 -m venv .venv` + `pip install --upgrade pip` + `pip install west` | `uv venv --python 3.13 .venv` + `uv pip install west` (uv venvs have no pip, so the "upgrade pip" advice doesn't apply) | §2 |
+| `west init` (latest `main`) | `west init … --mr v4.4.x`: pinned, because the workshop needs 4.4 | §3, §10 |
+| `west update` | `west update --narrow -o=--depth=1` (no Git history: smaller, faster) | §3 |
+| `west packages pip --install` | `uv pip install $(west packages pip)` (same list, without pip) | §11 |
+| `west zephyr-export` | same | §11 |
+| `west sdk install` | **Doesn't work on this Intel Mac**: SDK 0.17.4 GCC through `cross-compile` instead | §5 |
+| (not in the article) | `west blobs fetch hal_espressif`: ESP32 radio libraries | §6 |
+| apps in an `apps/` folder inside the workspace | `hacktor-workshop/` sits inside the workspace too, next to `zephyr/` | §10 |
+
+**Zephyr 4.5 is out** (the article uses it). Stay on 4.4.0 until after the workshop: the workshop code and guide are written for 4.4.
+
+### Minimum host tool versions (from Zephyr 4.4's getting-started guide)
+
+```bash
+cmake --version    # → 4.4.4   (Zephyr 4.4 needs ≥ 3.20.5; the article lists ≥ 3.28 for Zephyr 4.5)
+python --version   # → 3.13.18 (needs ≥ 3.12; run inside the venv)
+dtc --version      # → 1.8.1   (needs ≥ 1.4.6)
+```
+
+### Looking inside the workspace
+
+```bash
+cd ~/zephyrproject
+cat .west/config   # the workspace settings: manifest = zephyr/west.yml, base = zephyr.
+                   # .west/ is what makes this folder a workspace, like the folder holding package.json.
+west list          # every project: name, path, pinned commit, URL (68 rows: zephyr + 67 modules). Like `npm ls --depth 0`.
+du -sh zephyr modules   # → 1.5G zephyr, 5.0G modules (most of the ~7 GB)
+```
+
+### Optional: download fewer modules (project filter). Not applied here
+
+`west update` downloads all 67 modules (5 GB), most of them HALs for other chip makers. A project filter in
+`.west/config` tells west to fetch only some:
+
+```bash
+# Syntax: "-.*" = drop everything, then "+name" = keep that module (names as `west list` prints them).
+west config manifest.project-filter -- '-.*,+hal_espressif,+lvgl,+picolibc,+mbedtls'
+west update
+```
+
+Why it isn't applied: the workspace already works and has the modules, and `west update` doesn't delete modules
+that are already downloaded, so a filter now would save nothing. For a **fresh** workspace on a small disk it's
+worth trying, but the list above is a guess, not tested. The `step-01` build reads mostly `hal_espressif` and
+`picolibc` (counted from `build-hacktor/build.ninja`); later steps add `lvgl` (screen) and the network stack,
+which may pull in `mbedtls` or other crypto modules. Check a filtered workspace by building the `solution` tag
+(§10) before relying on it. Undo with `west config -d manifest.project-filter`, then `west update`.
+
+### Optional: the whole setup as one block
+
+The article keeps a `setup.sh` in the workspace. This is the same idea for this Intel Mac, collected from §1–§11.
+**It wasn't run as one script** (each part was run and checked separately, in its section); use it as a checklist.
+
+```bash
+brew install dtc wget ccache libmagic xz                                   # §1
+mkdir -p ~/zephyrproject && cd ~/zephyrproject                             # §2
+uv venv --python 3.13 .venv && source .venv/bin/activate
+uv pip install west
+west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.4.0 .    # §3, §10
+west update --narrow -o=--depth=1
+uv pip install $(west packages pip)                                        # §4, §6, §11
+west zephyr-export
+west blobs fetch hal_espressif                                             # §6
+# §5: download + verify the SDK 0.17.4 ESP32-S3 GCC into ~/zephyr-toolchains (commands in §5)
+# §7: create ~/zephyrproject/env.sh (venv + ZEPHYR_BASE + ZEPHYR_TOOLCHAIN_VARIANT + CROSS_COMPILE)
+source ~/zephyrproject/env.sh
+git clone https://github.com/hacktorwatch/hacktor-workshop                 # §10
+west build -p -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop
+```
+
+The article also mentions NXP's MCUXpresso Installer (a GUI that sets all this up). It's NXP-specific; not relevant here.
