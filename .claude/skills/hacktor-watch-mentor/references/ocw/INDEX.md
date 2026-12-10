@@ -10,19 +10,27 @@ Local path = this folder + whatever follows `/courses/` in the URL, plus `.html`
 ```
 https://ocw.cs.pub.ro/courses/si/laboratoare/2026/03
         → references/ocw/si/laboratoare/2026/03.html   (original page as saved, with images)
-        → references/ocw/si/laboratoare/2026/03.md     (text-only copy, made by scripts/ocw2md.py)
+        → references/ocw/si/laboratoare/2026/03.md     (text copy, made by scripts/ocw2md.py)
+        → references/ocw/si/laboratoare/2026/03.assets/ (the page's images, taken out of the .html by ocw2md.py)
 ```
 
 **For the AI:** read the `.md`, which is small. Open the `.html` only if something seems lost in the
-conversion, such as an image you need. If a file is missing, try the online URL. If you get "Access
+conversion. The `.md` shows the page's pictures from `NN.assets/`; open an image file there when a
+diagram matters. If a file is missing, try the online URL. If you get "Access
 Denied / Anubis", ask the user to save the page (steps below).
 
 ## How to save a page (user)
 
-1. Open the online URL in Firefox and save it with the **SingleFile** extension. That gives one `.html`
+1. Open the online URL in Firefox and **scroll to the bottom** first: some pictures load only when they
+   come into view, and SingleFile saves an empty placeholder for any that haven't loaded yet.
+   Then save it with the **SingleFile** extension. That gives one `.html`
    file with images inlined. "Save Page As → Web Page, complete" also works, but it creates an extra `_files` folder.
 2. Rename the file to the last part of the URL (`03.html`, `tema1.html`, ...) and move it to the local path below.
-3. From the skill folder, run the command below. It converts every new page to `.md` and lists what's still missing:
+3. From the skill folder, run the command below. It converts every new page to `.md`, extracts its images to `NN.assets/`, lists pages still missing,
+   and prints `remote image (not in the saved page)` for any picture that wasn't captured. Open the reported
+   URL in Firefox and save the picture as `NN.assets/manual/<file name from the URL>`. The next conversion
+   embeds it, and rebuilds never delete `manual/`. (The guide's `step10_notify.png` and `step11_quiz.png` were
+   saved this way: two SingleFile saves missed them.) If it never loads, it's broken on the site:
 
 ```bash
 python3 -I scripts/ocw2md.py --sync

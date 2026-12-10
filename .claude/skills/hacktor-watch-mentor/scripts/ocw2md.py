@@ -6,6 +6,14 @@ Why: the saved .html keeps everything (images inlined as base64), so it is
 2+ MB and expensive for an LLM to read. The .md next to it is only the text,
 headings, code blocks, tables and links.
 
+Images: SingleFile stores each picture inside the .html as a base64 data: URI.
+They are decoded into a folder next to the page (01.html -> 01.assets/) and
+embedded in the .md as ![alt](01.assets/name.png), so GitHub shows them. Each
+image keeps a link to its page on ocw.cs.pub.ro. An image that SingleFile did
+not capture (it hadn't loaded, or failed to load) is linked online and reported
+as "remote image". Save such a picture by hand as NN.assets/manual/<its file
+name> (the name at the end of the reported URL) and convert again to embed it.
+
 Usage (stdlib only, no installs), from the skill folder:
     python3 -I scripts/ocw2md.py --sync                    # convert every new/changed .html under
                                                            # references/ocw/ and list pages still missing
@@ -13,6 +21,8 @@ Usage (stdlib only, no installs), from the skill folder:
     python3 -I scripts/ocw2md.py --sidebar path/to/page.html  # print the sidebar links by section
 """
 
+import base64
+import hashlib
 import re
 import sys
 from dataclasses import dataclass
@@ -28,6 +38,15 @@ class ListLevel:
     count: int = 0
 
 
+IMAGE_TYPES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "image/svg+xml": ".svg",
+}
+OCW_BASE = "https://ocw.cs.pub.ro"
+
 BLOCK_HEADINGS = {"h1": "#", "h2": "##", "h3": "###", "h4": "####", "h5": "#####"}
 
 
@@ -35,9 +54,14 @@ class OcwParser(HTMLParser):
     """Collects the main article (div.left_page) as Markdown and the
     right sidebar's links grouped by their <h1> section."""
 
-    def __init__(self):
+    def __init__(self, assets: Path | None = None):
         super().__init__(convert_charrefs=True)
         self.out = []  # Markdown chunks for the article
+        self.assets = assets  # where to write images (None: don't write files)
+        self.images: dict[
+            str, str
+        ] = {}  # content hash -> file name, to reuse duplicates
+        self.remote_images: list[str] = []  # images SingleFile didn't embed
         self.zone = None  # "page" | "sidebar" | None
         self.zone_depth = 0  # <div> nesting depth inside the current zone
         self.pre = 0  # inside <pre>: keep whitespace
@@ -53,6 +77,66 @@ class OcwParser(HTMLParser):
         self.skip = 0  # inside <script>/<style>/edit buttons
 
     # -- helpers ---------------------------------------------------------
+    def image(self, a) -> str:
+        """Markdown for one <img>: decode an inlined data: URI to a file in
+        self.assets, or fall back to the online address."""
+        # Brackets in alt text (e.g. licence credits) would end the Markdown link early.
+        alt = (
+            " ".join((a.get("alt") or a.get("title") or "").split())
+            .replace("[", "(")
+            .replace("]", ")")
+        )
+        src = a.get("src") or ""
+        m = re.match(r"data:([\w/+.-]+);base64,(.*)", src, re.S)
+        if m and m.group(1) in IMAGE_TYPES:
+            data = base64.b64decode(m.group(2))
+            if len(data) < 200:
+                return ""  # 1x1 placeholders and spacer pixels
+            if self.assets is None:
+                return f"![{alt}](image)"
+            digest = hashlib.sha256(data).hexdigest()[:8]
+            name = self.images.get(digest)
+            if name is None:
+                ext = IMAGE_TYPES[m.group(1)]
+                # Name it after the alt text, else after the file the wrapping link points to
+                # (DokuWiki links each picture to .../_detail/<path>/<file>?id=...).
+                hint = alt or Path((self.href or "").split("?")[0]).name
+                stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(hint).stem)[:60].strip(
+                    "._"
+                )
+                name = f"{stem or 'image'}{ext}"
+                if name in self.images.values():
+                    name = f"{stem or 'image'}-{digest}{ext}"
+                self.images[digest] = name
+                self.assets.mkdir(exist_ok=True)
+                (self.assets / name).write_bytes(data)
+            return f"![{alt}]({self.assets.name}/{name})"
+        # Not captured: a picture that hadn't loaded or failed to load, which SingleFile replaces
+        # by an empty SVG placeholder,
+        # or a plain URL. ocw.cs.pub.ro blocks bots, so GitHub couldn't show the online image
+        # either: write a text link instead of a broken picture, and report it.
+        url = src if src and not src.startswith("data:") else ""
+        if not url and self.href and "/_detail/" in self.href:
+            url = self.href.split("?")[0].replace(
+                "/_detail/", "/_media/"
+            )  # the full-size file
+        if url.startswith("/"):
+            url = OCW_BASE + url
+        if not url:
+            return ""
+        # A copy saved by hand (right-click > Save Image As) under NN.assets/manual/<file name>
+        # is used instead. That subfolder is never emptied by a rebuild.
+        if self.assets is not None:
+            manual = self.assets / "manual" / Path(url).name
+            if manual.is_file():
+                return f"![{alt}]({self.assets.name}/manual/{manual.name})"
+        self.remote_images.append(url)
+        label = f"image not saved: {alt or Path(url).name} (online)"
+        if self.href:
+            self.href = url  # the wrapping link would only repeat the image page
+            return label
+        return f"[{label}]({url})"
+
     def flush_cell(self):
         if self.cell is not None:
             cell = " ".join("".join(self.cell).split()).replace("|", "\\|")
@@ -157,9 +241,11 @@ class OcwParser(HTMLParser):
             if href and not href.startswith("#") and "do=" not in href:
                 self.href, self.link_text = href, ""
         elif tag == "img":
-            alt = a.get("alt") or a.get("title") or ""
-            if alt:
-                self.emit(f"[image: {alt}]")
+            md = self.image(a)
+            if md and self.href:
+                self.link_text += md  # the link wraps the image: [![alt](file)](url)
+            elif md:
+                self.emit(md)
         elif tag == "table":
             self.table_rows = 0
             self.emit("\n\n")
@@ -240,9 +326,9 @@ class OcwParser(HTMLParser):
             self.emit(re.sub(r"\s+", " ", data))
 
 
-def parse(path):
+def parse(path, assets: Path | None = None):
     src = Path(path).read_text(encoding="utf-8")
-    p = OcwParser()
+    p = OcwParser(assets)
     p.feed(src)
     url = re.search(r"url:\s*(\S+)", src[:2000])
     saved = re.search(r"saved date:\s*([^\n]+)", src[:2000])
@@ -256,7 +342,12 @@ def parse(path):
 
 
 def to_markdown(path):
-    p, url, saved, title = parse(path)
+    assets = Path(path).with_suffix(".assets")
+    if assets.is_dir():  # rebuild from scratch so removed images don't linger
+        for old in assets.iterdir():
+            if old.is_file():  # keep manual/ (pictures saved by hand)
+                old.unlink()
+    p, url, saved, title = parse(path, assets)
     body = "".join(p.out)
     # Trim stray indentation outside code fences.
     lines, in_code = [], False
@@ -283,7 +374,10 @@ def to_markdown(path):
     )
     out = Path(path).with_suffix(".md")
     out.write_text(header + body + "\n", encoding="utf-8")
-    print(f"wrote {out} ({out.stat().st_size // 1024} KB) from {title.strip()}")
+    images = f", {len(p.images)} images in {assets.name}/" if p.images else ""
+    print(f"wrote {out} ({out.stat().st_size // 1024} KB{images}) from {title.strip()}")
+    for remote in dict.fromkeys(p.remote_images):  # each missing image once
+        print(f"  remote image (not in the saved page): {remote}")
 
 
 def print_sidebar(path):
