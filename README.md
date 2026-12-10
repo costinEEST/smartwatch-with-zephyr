@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] Option 2 build environment (2026-12-11): the official SDK 1.0.1 in a container, in case the Intel-Mac compiler misbehaves ([setup-log §17](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] ESP32-S3 emulator to try firmware without a watch: boot, shell, fake I2C chips (see [Try it without the watch](#try-it-without-the-watch-emulator))
 - [x] Datasheets for step 7 (LSM6DSL) and step 9 (DRV2605): [datasheets/](.claude/skills/hacktor-watch-mentor/references/datasheets/README.md)
 - [x] Workshop guide and labs 01–09 saved offline (2026-12-10) with text copies; course 01–02 slides and recordings collected
@@ -128,6 +129,27 @@ The emulator runs inside the Podman VM. After a reboot, start it first with `pod
 (`emu.py` tells you if you forgot). If it ever keeps running: `podman stop hacktor-emu`. Install details and lessons learned:
 [setup-log §12–13](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 
+### Option 2, only if the Mac's compiler misbehaves: build in a container
+
+The normal build above (option 1) uses a workaround compiler, GCC 12 from SDK 0.17.4, because the workshop's
+SDK 1.0.1 has no Intel-Mac build. Option 2 runs the same `west build` in a Linux container that has the official
+**SDK 1.0.1 (GCC 14.3)**, on the same `~/zephyrproject`, into its own folder `build-hacktor-sdk101`. You still edit,
+flash and use the console on the Mac. Works offline. Tested with the `solution` code: 0 warnings, 8 min from clean.
+
+```bash
+podman machine start                                      # after a reboot
+```
+
+```bash
+cd .claude/skills/hacktor-watch-mentor && python3 -I scripts/container_build.py   # add --pristine for a clean build
+```
+
+```bash
+cd ~/zephyrproject && west flash -d build-hacktor-sdk101 --no-rebuild --esp-device /dev/cu.usbmodemXXXX
+```
+
+Setup, every manual command and the limits: [setup-log §17](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
+
 ---
 
 ## Repository structure
@@ -155,9 +177,11 @@ smartwatch-with-zephyr/
 │   │       │   └── slides/            ← course PDFs + LINKS.md (slides and YouTube links)
 │   │       ├── si/{2026,administrativ,res,arh2023}/  ← optional pages (homework, rules, Yocto, archive)
 │   │       └── iothings/laboratoare/2025/            ← IoT lab 11 (Zephyr intro)
+│   ├── container/Containerfile        ← option 2 build image: Zephyr ci-base + SDK 1.0.1 ESP32-S3 compiler
 │   └── scripts/
 │       ├── ocw2md.py                  ← saved .html → light .md; --sync lists missing pages
 │       ├── emu.py                     ← run a build in the ESP32-S3 emulator (Podman)
+│       ├── container_build.py         ← option 2: west build in the SDK 1.0.1 container (Podman)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md
 ├── vendor/      (gitignored)          ← clone of Hacktor-Watch-2.0 (hardware + bring-up Zephyr sample)
 └── backup/      (gitignored)          ← personal files: Zephyr RTOS Cookbook PDF, Bare-Metal Embedded C Programming PDF, README.old.md
@@ -172,9 +196,10 @@ Folders that are still empty (courses, optional pages) don't show up in Git, sin
 | `~/zephyrproject/` | West workspace: `zephyr/` (v4.4.0), `modules/`, `.venv/`, `env.sh` (~7 GB) |
 | `~/zephyrproject/hacktor-workshop/` | The workshop firmware (tags `step-01` … `step-11`, `solution`) |
 | `~/zephyrproject/build-hacktor/` | Build output for the workshop firmware |
+| `~/zephyrproject/build-hacktor-sdk101/` | Option 2 build output (SDK 1.0.1, built in the container) |
 | `~/zephyr-toolchains/` | ESP32-S3 GCC 12 from Zephyr SDK 0.17.4 (Intel-Mac workaround, 210 MB) and esp-emu 1.5.0 (Linux build, 21 MB) |
 | `~/zephyrproject/hacktor-workshop/.vscode/` | VS Code config for C: IntelliSense from the build, Zephyr formatting, Cmd+Shift+B build, flash/console tasks, terminals that load `env.sh` ([setup-log §14](.claude/skills/hacktor-watch-mentor/references/setup-log.md)). Gitignored by that repo |
-| Podman VM `podman-machine-default` | Linux VM that runs the emulator's container. **Doesn't start on its own:** run `podman machine start` after a reboot, `podman machine stop` when done |
+| Podman VM `podman-machine-default` | Linux VM (6 GiB RAM) that runs the emulator's container and option 2's build container (image `hacktor-zephyr:sdk-1.0.1`, 9.1 GB inside the VM; the VM's disk file is 16 GB). **Doesn't start on its own:** run `podman machine start` after a reboot, `podman machine stop` when done |
 
 Every tool, what it does, how to use it and how to check it: [setup-log → Tools at a glance](.claude/skills/hacktor-watch-mentor/references/setup-log.md#tools-at-a-glance).
 

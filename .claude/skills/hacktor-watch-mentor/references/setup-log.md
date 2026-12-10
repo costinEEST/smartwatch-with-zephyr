@@ -16,10 +16,11 @@ The layout on this Mac (as it is now, after all the steps below):
   modules/, bootloader/           ← external repos pinned by zephyr/west.yml (hal_espressif, lvgl, ...)
   hacktor-workshop/               ← the workshop firmware (§10)
   build-hacktor/                  ← its build output
+  build-hacktor-sdk101/           ← option 2 build output, made in the container (§17)
 ~/zephyr-toolchains/
   xtensa-espressif_esp32s3_zephyr-elf/   ← the cross-compiler (§5: SDK 0.17.4 GCC, Intel-Mac workaround)
   esp-emu-1.5.0-x86_64-unknown-linux-gnu/ ← the ESP32-S3 emulator, Linux build (§12)
-Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's container (§13)
+Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's and option 2's containers (§13, §17)
 <this repo>/vendor/Hacktor-Watch-2.0/  ← hardware repo clone: schematic + bring-up sample (gitignored)
 ```
 
@@ -35,6 +36,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Serial console** (pyserial miniterm) | The watch's DevTools console | `.venv` | `python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200` (exit with `Ctrl+]`) | `python -c "import serial"` |
 | **VS Code C setup** | IntelliSense, formatting and build tasks for the firmware, like a `tsconfig` + npm scripts | `~/zephyrproject/hacktor-workshop/.vscode/` | `code ~/zephyrproject/hacktor-workshop`, then Cmd+Shift+B to build | hover `k_msleep` in `src/main.c` shows docs (§14) |
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
+| **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
 
 ---
@@ -490,11 +492,12 @@ podman stop hacktor-emu                   # if it ever keeps running
 
 ---
 
-## 13. The Podman VM (runs the emulator's container)
+## 13. The Podman VM (runs the emulator's and the backup build's containers)
 
 **Why there's a VM:** containers need a Linux kernel, and macOS doesn't have one. So Podman runs a small Linux
 virtual machine, the "Podman machine". Every `podman run` happens inside it. Docker Desktop works the same way.
-The emulator (§12) is a Linux program, so it runs in a container in this VM.
+The emulator (§12) is a Linux program, so it runs in a container in this VM. So does the backup build
+environment with the official SDK 1.0.1 (§17).
 
 State on 2026-12-10 (it was created before this setup, about 9 months ago):
 
@@ -502,30 +505,31 @@ State on 2026-12-10 (it was created before this setup, about 9 months ago):
 |---|---|
 | Name | `podman-machine-default` (the default, so commands don't need the name) |
 | Type | `applehv`, Apple's built-in Hypervisor framework |
-| Resources | 6 CPUs, 2 GiB RAM, 100 GiB disk. Enough for the emulator |
+| Resources | 6 CPUs, **6 GiB RAM** (raised from 2 GiB on 2026-12-11 for Zephyr builds, §17), 100 GiB disk max. The disk file grows as needed: 16 GB on the Mac after §17 |
 | Podman version | 5.7.1 |
-| Starts automatically? | **No.** After every reboot, run `podman machine start` before using the emulator |
+| Starts automatically? | **No.** After every reboot, run `podman machine start` before using the emulator or §17 |
 | Shared folders | Your home folder and `/private` are visible inside it, so `emu.py` can mount `~/zephyr-toolchains/…` and your build folder |
-| Container image | `docker.io/library/debian:stable-slim` (81 MB), downloaded on first use. Any Linux image would do, since esp-emu is a static binary |
+| Container images | `docker.io/library/debian:stable-slim` (81 MB) for the emulator: any Linux image would do, since esp-emu is a static binary. `localhost/hacktor-zephyr:sdk-1.0.1` (9.1 GB, §17) for backup builds |
 
 ```bash
 podman machine list            # is it running? → "Currently running"
 podman machine start           # start it (after a reboot)
-podman machine stop            # stop it when you're done (frees the 2 GiB RAM it reserves)
+podman machine stop            # stop it when you're done (frees the 6 GiB RAM it can use)
+podman machine set --memory 6144   # change its RAM (VM must be stopped; 6144 MiB = 6 GiB)
 
-podman ps                      # containers running right now. hacktor-emu = the emulator
+podman ps                      # containers running right now. hacktor-emu = the emulator, hacktor-build = §17
 podman stop hacktor-emu        # stop the emulator if it keeps running
 
-podman images                  # downloaded images (debian:stable-slim)
+podman images                  # downloaded images (debian:stable-slim, ci-base, hacktor-zephyr)
+podman system df               # how much disk the images use inside the VM
 podman pull docker.io/library/debian:stable-slim   # refresh that image (optional)
 ```
 
 `emu.py` checks the VM state first. If the VM is stopped, it prints `the Podman VM is not running … Start it with:
 podman machine start` instead of a raw Podman error.
 
-**Not set up (fallback only):** if the Intel-Mac compiler ever fails on Saturday, this VM could also run a Linux
-build container with the official Zephyr SDK 1.0.1. You'd build there and flash from the Mac with `west flash`.
-That isn't configured, because the current compiler builds the whole workshop firmware.
+**Backup build environment:** set up on 2026-12-11, see §17. It's option 2, only for when the Intel-Mac compiler
+(option 1, §5) misbehaves.
 
 **Setting it up from scratch on another Mac:**
 
@@ -733,3 +737,137 @@ west build -p -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-worksho
 ```
 
 The article also mentions NXP's MCUXpresso Installer (a GUI that sets all this up). It's NXP-specific; not relevant here.
+
+---
+
+## 17. Option 2: build with the official SDK 1.0.1 in a container (backup, set up 2026-12-11)
+
+**Option 1 stays the normal way:** `west build` on the Mac with the SDK 0.17.4 GCC 12 (§5, §10). Use this
+option 2 only if option 1 misbehaves: a compiler error others at the workshop don't get, or firmware that
+behaves differently from the organisers' builds. Option 2 runs the same `west build` inside a Linux container
+with **SDK 1.0.1 (GCC 14.3)**, the exact compiler the workshop asks for, which has no Intel-Mac build.
+
+How it fits together:
+
+```
+Mac                                        Podman VM (Linux, §13)
+~/zephyrproject/  ── shared folder ──────▶ container "hacktor-build" from image hacktor-zephyr:sdk-1.0.1
+  zephyr/, modules/, hacktor-workshop/       west + CMake + Ninja + Python (from Zephyr's ci-base image)
+  build-hacktor-sdk101/  ◀── build output ── + SDK 1.0.1 ESP32-S3 compiler only
+west flash (on the Mac, over USB)          (no USB in here: macOS can't pass USB to a container)
+```
+
+- **Same workspace:** the container uses your `~/zephyrproject` (same Zephyr, modules, blobs, your `mywatch`
+  branch), mounted at the **same path** as on the Mac. So the paths written into the build folder are valid on the Mac,
+  and the normal `west flash` works there.
+- **Own build folder:** `build-hacktor-sdk101`, never mixed with option 1's `build-hacktor` (different compiler).
+- **Works offline:** once the image exists, a build needs no internet. The helper script runs the container with
+  `--network none` to prove it.
+- **Tested 2026-12-11** (with the `solution` code, from a clean build): 1043 build steps, **0 warnings**, 8 min 12 s
+  (Linux in a VM, files shared from macOS, so slower than native), same memory use as option 1 (`dram0` 83.14%),
+  `zephyr.bin` 1,081,176 bytes. A second build with nothing changed took 4 s. Not yet flashed to a watch.
+
+### Why a custom image, not Zephyr's full one
+
+Zephyr publishes ready images ([zephyrproject-rtos/docker-image](https://github.com/zephyrproject-rtos/docker-image), release v0.30.0 of 2026-11-09 ships SDK 1.0.1):
+
+| Image | Download (compressed) | What's in it |
+|---|---|---|
+| `ghcr.io/zephyrproject-rtos/ci` | 7.7 GB | ci-base + SDK 1.0.1 with the compilers for **every** architecture |
+| `ghcr.io/zephyrproject-rtos/zephyr-build` | 7.8 GB | ci + developer extras (VNC for display samples, …) |
+| `ghcr.io/zephyrproject-rtos/ci-base` | 2.8 GB | Ubuntu 24.04, west 1.5, CMake 3.28, Ninja, dtc, Python 3.12 venv with Zephyr's and Espressif's packages (esptool 5.6) |
+
+The Mac had 44 GB free, so the image here is **ci-base + only the ESP32-S3 compiler** from SDK 1.0.1 (120 MB of
+downloads). Recipe: [`container/Containerfile`](../container/Containerfile) in the skill folder (commented). It downloads
+`zephyr-sdk-1.0.1_linux-x86_64_minimal.tar.xz` and `toolchain_gnu_linux-x86_64_xtensa-espressif_esp32s3_zephyr-elf.tar.xz`,
+checks both against the release's `sha256.sum`, unpacks them and registers the SDK with CMake (`setup.sh -c`).
+
+Disk: the image is 9.1 GB inside the VM (8.8 GB of it is ci-base). The VM's disk file on the Mac grew to 16 GB;
+free space on the Mac went from 44 GB to 28 GB.
+
+### Set it up (done once, needs internet, ~10 min)
+
+```bash
+# 1. The VM needs more RAM for Zephyr builds than for the emulator (2 GiB was the old value).
+#    Changing it needs the VM stopped. The Mac has 16 GB, so 6 GiB leaves plenty.
+podman machine stop
+podman machine set --memory 6144
+podman machine start
+podman machine inspect --format '{{.State}} {{.Resources.CPUs}} cpus {{.Resources.Memory}} MiB'   # → running 6 cpus 6144 MiB
+
+# 2. Download Zephyr's base image (2.8 GB compressed → 8.8 GB; took 6 min here).
+podman pull ghcr.io/zephyrproject-rtos/ci-base:v0.30.0
+
+# 3. Build our image on top (downloads + verifies the SDK 1.0.1 pieces; 30 s here).
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor/container
+podman build -t hacktor-zephyr:sdk-1.0.1 .
+# (Podman prints "SHELL is not supported for OCI image format": harmless, the recipe uses plain sh.)
+
+# 4. Check the compiler inside. → "xtensa-espressif_esp32s3_zephyr-elf-gcc (Zephyr SDK 1.0.1) 14.3.0"
+podman run --rm hacktor-zephyr:sdk-1.0.1 bash -c \
+  '$ZEPHYR_SDK_INSTALL_DIR/gnu/xtensa-espressif_esp32s3_zephyr-elf/bin/xtensa-espressif_esp32s3_zephyr-elf-gcc --version | head -1'
+```
+
+### Use it: build
+
+With the helper script (from the skill folder; it checks the VM and the image first and says how to fix them):
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/container_build.py               # incremental build of ~/zephyrproject/hacktor-workshop
+python3 -I scripts/container_build.py --pristine    # clean build: after prj.conf / overlay / local.conf changes,
+                                                    # or the first time
+python3 -I scripts/container_build.py -- -t ram_report   # extra `west build` options go after --
+```
+
+The same thing by hand (what the script runs):
+
+```bash
+cd ~/zephyrproject
+podman run --rm -it --init --name hacktor-build --network none \
+  -v "$HOME/zephyrproject:$HOME/zephyrproject" -w "$HOME/zephyrproject" \
+  localhost/hacktor-zephyr:sdk-1.0.1 \
+  west build -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor-sdk101 -p always hacktor-workshop
+#   --rm             = delete the container when the build ends (the image stays)
+#   -it --init       = Ctrl-C reaches the build and stops it
+#   --network none   = no internet inside: proves the build works offline
+#   -v A:A -w A      = share ~/zephyrproject at the same path, and start there
+#   -p always        = pristine; leave it out for an incremental build
+```
+
+### Use it: flash and console (on the Mac, as with option 1)
+
+```bash
+source ~/zephyrproject/env.sh && cd ~/zephyrproject
+west flash -d build-hacktor-sdk101 --no-rebuild --esp-device /dev/cu.usbmodemXXXX
+#   --no-rebuild = don't let west re-run the build on the Mac first: this build folder belongs to the
+#                  container's compiler, and the Mac can't run it
+python -m serial.tools.miniterm --dtr 0 --rts 0 /dev/cu.usbmodemXXXX 115200    # console, exit with Ctrl+]
+```
+
+Tested up to the USB port (no watch yet): with a made-up port name, `west flash` stops at "Could not open
+/dev/cu.nonexistent", after building this esptool command, which also works on its own:
+
+```bash
+esptool --port /dev/cu.usbmodemXXXX --baud 921600 --before default-reset --after hard-reset \
+  write-flash -u --flash-mode dout --flash-freq 80m --flash-size 8MB 0x0 build-hacktor-sdk101/zephyr/zephyr.bin
+```
+
+### When you're done, and cleaning up
+
+```bash
+podman machine stop                       # frees the VM's RAM; start it again before the next container build
+# Remove option 2 completely (frees ~9 GB inside the VM; the VM's disk file on the Mac doesn't shrink by itself):
+podman rmi localhost/hacktor-zephyr:sdk-1.0.1 ghcr.io/zephyrproject-rtos/ci-base:v0.30.0
+rm -rf ~/zephyrproject/build-hacktor-sdk101
+```
+
+### Limits
+
+- **No editing inside the container**, and no VS Code Dev Container: you edit on the Mac as usual (§14);
+  only the build runs in the container. That's why the MCU on Eclipse "offline Dev Container with preinstalled
+  VS Code extensions" approach isn't needed here: the extensions are already installed in VS Code on the Mac.
+- **IntelliSense** keeps using option 1's `build-hacktor/compile_commands.json`. That's fine for reading code;
+  the container build's own file lists Linux compiler paths the Mac can't run.
+- **VS Code tasks** (Cmd+Shift+B) still run option 1. Use the script in a terminal for option 2.
+- After a reboot: `podman machine start` first, or the script stops with "the Podman VM is not running".
