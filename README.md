@@ -43,6 +43,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 emulator to try firmware without a watch: boot, shell, fake I2C chips (see [Try it without the watch](#try-it-without-the-watch-emulator))
 - [x] Datasheets for step 7 (LSM6DSL) and step 9 (DRV2605): [datasheets/](.claude/skills/hacktor-watch-mentor/references/datasheets/README.md)
 - [x] Workshop guide and labs 01–09 saved offline (2026-12-10) with text copies; course 01–02 slides and recordings collected
+- [x] Pictures shown in the text copies: 32 in total. 30 were taken out of the saved pages into `NN.assets/`. The guide's step 10 and 11 pictures, which SingleFile missed in two saves, were saved by hand into `hacktor.assets/manual/`
 - [x] Compared with lab 01 (official setup guide): added `west packages pip` deps and `west zephyr-export` ([setup-log §11](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 
 ---
@@ -147,8 +148,8 @@ smartwatch-with-zephyr/
 │   │   ├── setup-log.md               ← every setup command, explained (incl. version switching)
 │   │   └── ocw/                       ← offline copies of ocw.cs.pub.ro (mirrors the URL paths)
 │   │       ├── INDEX.md               ← every page: title → online URL → local file
-│   │       ├── si/workshops/hacktor.{html,md}   ← the workshop guide (saved)
-│   │       ├── si/laboratoare/2026/   ← labs 01–09: NN.html (original) + NN.md (text copy)
+│   │       ├── si/workshops/hacktor.{html,md}   ← the workshop guide (saved), images in hacktor.assets/ (+ manual/: 2 saved by hand)
+│   │       ├── si/laboratoare/2026/   ← labs 01–09: NN.html (original) + NN.md (text copy) + NN.assets/ (images)
 │   │       ├── si/cursuri/            ← course pages
 │   │       │   └── slides/            ← course PDFs + LINKS.md (slides and YouTube links)
 │   │       ├── si/{2026,administrativ,res,arh2023}/  ← optional pages (homework, rules, Yocto, archive)
