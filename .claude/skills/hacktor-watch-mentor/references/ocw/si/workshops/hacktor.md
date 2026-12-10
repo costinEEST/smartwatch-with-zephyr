@@ -7,7 +7,7 @@ In one day you write the firmware of a smartwatch, starting from an empty `main(
 
 You work on your own watch and your own laptop. Everybody builds the same firmware, in **11 steps**. Each step adds one thing you can see or feel on the watch.
 
-[image: The finished watch face]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/final_face.png?id=si%3Aworkshops%3Ahacktor> [image: A notification]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step10_notify.png?id=si%3Aworkshops%3Ahacktor> [image: A quiz question]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_quiz.png?id=si%3Aworkshops%3Ahacktor>
+[![The finished watch face](hacktor.assets/The_finished_watch_face.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/final_face.png?id=si%3Aworkshops%3Ahacktor) [![A notification](hacktor.assets/manual/step10_notify.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step10_notify.png?id=si%3Aworkshops%3Ahacktor) [![A quiz question](hacktor.assets/manual/step11_quiz.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_quiz.png?id=si%3Aworkshops%3Ahacktor)
 
 | Step | You build | You learn |
 |---|---|---|
@@ -53,7 +53,7 @@ On Windows, work in PowerShell, as in lab 01. If you use Anaconda or Miniconda, 
 
 ## The watch
 
-[image: Block diagram of the Hacktor Watch 2.0]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/hardware.png?id=si%3Aworkshops%3Ahacktor>
+[![Block diagram of the Hacktor Watch 2.0](hacktor.assets/Block_diagram_of_the_Hacktor_Watch_2.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/hardware.png?id=si%3Aworkshops%3Ahacktor)
 
 Everything today happens on four connections:
 
@@ -68,7 +68,7 @@ Everything today happens on four connections:
 | Haptic driver DRV2605 | I2C1, address `0x5A` | 9 |
 | BOOT button | GPIO 0 | 8 |
 
-[image: The two buttons]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/watch_buttons.jpg?id=si%3Aworkshops%3Ahacktor>
+[![The two buttons](hacktor.assets/The_two_buttons.jpg)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/watch_buttons.jpg?id=si%3Aworkshops%3Ahacktor)
 
 The watch has two buttons. **RESET** restarts the processor. **BOOT** is an ordinary input once the firmware runs.
 
@@ -76,7 +76,7 @@ Zephyr does not know a board called “Hacktor Watch” yet. We build for the cl
 
 ## How a build works
 
-[image: From source files to a running watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/build.png?id=si%3Aworkshops%3Ahacktor>
+[![From source files to a running watch](hacktor.assets/From_source_files_to_a_running_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/build.png?id=si%3Aworkshops%3Ahacktor)
 
 Four kinds of files make up a Zephyr application. You will edit all four today.
 
@@ -204,7 +204,7 @@ Hello from Ada's watch!
 
 **You build:** the display comes on and greets you by name. About 30 minutes.
 
-[image: Step 2 on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step02_hello.png?id=si%3Aworkshops%3Ahacktor>
+[![Step 2 on the watch](hacktor.assets/Step_2_on_the_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step02_hello.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -287,7 +287,7 @@ In `create_hello_screen()`. Until you register it, `touch_cb` is never called, a
 
 **You build:** the face of the watch: 60 minute marks and the numerals. About 25 minutes.
 
-[image: Step 4 on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step04_dial.png?id=si%3Aworkshops%3Ahacktor>
+[![Step 4 on the watch](hacktor.assets/Step_4_on_the_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step04_dial.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -300,7 +300,7 @@ Your dot from step 3 is gone too, but not the idea: `create_dot()` in `watchface
 
 ### Placing things on a circle
 
-[image: From an angle and a radius to pixel coordinates]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/polar.png?id=si%3Aworkshops%3Ahacktor>
+[![From an angle and a radius to pixel coordinates](hacktor.assets/From_an_angle_and_a_radius_to_pixel_coordinates.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/polar.png?id=si%3Aworkshops%3Ahacktor)
 
 A minute mark is easiest to describe by its angle and its distance from the centre. The screen wants x and y. The watch has no floating point maths to spare, so LVGL offers integer trigonometry: `lv_trigo_sin(angle)` takes whole degrees and returns the sine multiplied by 32768. The helper `scaled()` in `watchface.c` multiplies such a value by a length and brings the result back to pixels.
 
@@ -320,7 +320,7 @@ In `create_dial()`. A loop over the 60 minutes: create a dot, bigger for every f
 
 **You build:** hour, minute and second hands that sweep smoothly, and the date. About 30 minutes.
 
-[image: Step 5 on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step05_hands.png?id=si%3Aworkshops%3Ahacktor>
+[![Step 5 on the watch](hacktor.assets/Step_5_on_the_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step05_hands.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -364,7 +364,7 @@ Drawing is the expensive part of a watch face: a full screen takes about 130 ms 
 
 **You build:** the battery level on the watch face, as a number and as an icon. About 20 minutes.
 
-[image: Step 6 on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step06_battery.png?id=si%3Aworkshops%3Ahacktor>
+[![Step 6 on the watch](hacktor.assets/Step_6_on_the_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step06_battery.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -393,7 +393,7 @@ In `update_battery()` in `watchface.c`. Write the percentage into the label, mak
 
 **You build:** a step counter. About 30 minutes.
 
-[image: Step 7 on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step07_steps.png?id=si%3Aworkshops%3Ahacktor>
+[![Step 7 on the watch](hacktor.assets/Step_7_on_the_watch.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step07_steps.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -446,7 +446,7 @@ In `imu_read_steps()`. The count is 16 bits wide and sits in two consecutive reg
 
 **You build:** the display turns off after 30 seconds and comes back when you press BOOT, touch the screen or raise your wrist. About 30 minutes.
 
-[image: The two states of the display]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/power.png?id=si%3Aworkshops%3Ahacktor>
+[![The two states of the display](hacktor.assets/The_two_states_of_the_display.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/power.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -533,7 +533,7 @@ In `main.c`. Start the haptics at boot, and let the watch give a short click whe
 
 **You build:** the watch joins the Wi-Fi, sets itself to the right time, and shows a message with a buzz when the instructor sends one. About 40 minutes.
 
-[image: A notification on the watch]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step10_notify.png?id=si%3Aworkshops%3Ahacktor>
+[![A notification on the watch](hacktor.assets/manual/step10_notify.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step10_notify.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -548,7 +548,7 @@ In `main.c`. Start the haptics at boot, and let the watch give a short click whe
 
 ### MQTT in two minutes
 
-[image: The workshop network]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/network.png?id=si%3Aworkshops%3Ahacktor>
+[![The workshop network](hacktor.assets/The_workshop_network.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/network.png?id=si%3Aworkshops%3Ahacktor)
 
 MQTT is a small protocol for small devices. Nobody talks to anybody directly. Every device connects to one server, the **broker**, and does two things:
 -  it **publishes** messages on a **topic**, which is a name with slashes, such as `hacktor/notify/all`;
@@ -565,7 +565,7 @@ The messages in this workshop are plain text, numbers separated by spaces, so th
 
 ### One more thread
 
-[image: The threads of the finished firmware]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/threads.png?id=si%3Aworkshops%3Ahacktor>
+[![The threads of the finished firmware](hacktor.assets/The_threads_of_the_finished_firmware.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/threads.png?id=si%3Aworkshops%3Ahacktor)
 
 Messages arrive on the **net thread**. LVGL runs on the **UI thread**, and it is _not thread-safe_: two threads inside LVGL at the same moment corrupt its data, and the watch crashes minutes later in a place that has nothing to do with the cause. There are two ways to stay safe:
 -  take LVGL's lock around your calls: `lvgl_lock()` … `lvgl_unlock()`. The shell commands in this project do that;
@@ -599,7 +599,7 @@ In `network_setup()`, tell `net.c` which topics you want and which function hand
 
 You do not need the network to test the popup: `notify Hello there` in the console shows it.
 
-[image: The projector shows every watch that is connected]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_lobby.png?id=si%3Aworkshops%3Ahacktor>
+[![The projector shows every watch that is connected](hacktor.assets/The_projector_shows_every_watch_that_is_connected.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_lobby.png?id=si%3Aworkshops%3Ahacktor)
 
 If the watch does not connect, the console helps. `wifi scan` lists the networks the watch can see (it only does 2.4 GHz). `wifi status` shows whether it joined. `net ping` followed by the broker address checks the way to the laptop.
 
@@ -609,7 +609,7 @@ If the watch does not connect, the console helps. `wifi scan` lists the networks
 
 **You build:** the quiz client. The question is on the projector, and you answer on your wrist. About 35 minutes.
 
-[image: A question]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_quiz.png?id=si%3Aworkshops%3Ahacktor> [image: Answer locked in]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_answered.png?id=si%3Aworkshops%3Ahacktor> [image: The verdict]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_result.png?id=si%3Aworkshops%3Ahacktor>
+[![A question](hacktor.assets/manual/step11_quiz.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_quiz.png?id=si%3Aworkshops%3Ahacktor) [![Answer locked in](hacktor.assets/Answer_locked_in.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_answered.png?id=si%3Aworkshops%3Ahacktor) [![The verdict](hacktor.assets/The_verdict.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/step11_result.png?id=si%3Aworkshops%3Ahacktor)
 
 ### What is new
 
@@ -617,7 +617,7 @@ If the watch does not connect, the console helps. `wifi scan` lists the networks
 |---|---|
 | `src/quiz.c` | new: the quiz screen and its logic, with two holes |
 
-[image: One quiz question, message by message]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/quiz.png?id=si%3Aworkshops%3Ahacktor>
+[![One quiz question, message by message](hacktor.assets/One_quiz_question_message_by_message.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/quiz.png?id=si%3Aworkshops%3Ahacktor)
 
 | Topic | From, to | Text |
 |---|---|---|
@@ -648,9 +648,9 @@ The screen is 240 pixels wide and high, and its centre is at (120, 120). A is to
 
 At 17:30 the quiz starts: questions about what you did today, a few seconds each. A correct answer is worth 500 points plus up to 500 more for speed. The watch of the winner knows it won.
 
-[image: A question on the projector]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_question.png?id=si%3Aworkshops%3Ahacktor>
+[![A question on the projector](hacktor.assets/A_question_on_the_projector.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_question.png?id=si%3Aworkshops%3Ahacktor)
 
-[image: The answer, who was fastest, and the ranking]<https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_reveal.png?id=si%3Aworkshops%3Ahacktor>
+[![The answer, who was fastest, and the ranking](hacktor.assets/The_answer_who_was_fastest_and_the_ranking.png)](https://ocw.cs.pub.ro/courses/_detail/si/workshops/projector_reveal.png?id=si%3Aworkshops%3Ahacktor)
 
 It is a hacking workshop, so somebody will try to publish an answer with a reaction time of one millisecond. The hub knows when it sent the question.
 
