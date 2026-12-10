@@ -1,0 +1,26 @@
+[project]
+name = "smartwatch-with-zephyr"
+version = "0.1.0"
+description = "Preparation notes and helper scripts for the Hacktor Watch Zephyr workshop"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "ty>=1.3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py314"
+# Generated offline copies of course pages: never rewrite them.
+extend-exclude = [".claude/skills/hacktor-watch-mentor/references/ocw"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ty.src]
+include = [".claude/skills/hacktor-watch-mentor/scripts"]

@@ -53,3 +53,14 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Local clone of the watch repo (read by the AI skill, not committed)
+vendor/
+
+# Personal files kept out of Git (book PDF, old README)
+backup/
+
+# Python tooling (uv, ruff)
+.venv/
+__pycache__/
+.ruff_cache/
