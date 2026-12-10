@@ -26,6 +26,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 ### On Saturday
 
 - [ ] `cp local.conf.example local.conf` in `~/zephyrproject/hacktor-workshop`, then fill in the watch id (from the sticker) and the MQTT broker IP (on the projector). Build once with `-p`.
+- [ ] Before the first flash: identify the watch and back up its original firmware (`esptool chip-id`, `flash-id`, `read-flash … backup/factory-firmware.bin`). Then use the console and shell to see what it's doing: [setup-log §15](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 - [ ] First flash: confirm the Intel-Mac toolchain works on real hardware. The console should start with `*** Booting Zephyr OS build v4.4.0 ***`.
 - [ ] Start my branch: `git switch -c mywatch step-01`
 - [ ] Tell the organisers about the `imu.c` labelling bug in [hacktorwatch/hacktor-workshop](https://github.com/hacktorwatch/hacktor-workshop): at boot the solution prints `LSM6DSL ready (WHO_AM_I 0xff)`, because `src/imu.c` reuses the `WHO_AM_I` variable to read `WAKE_UP_SRC` (line 120) and prints that (line 122). The check itself at line 98 is correct. I'd tell them in person on Saturday rather than file an issue now, since they finished the repo just yesterday (2026-12-09). If they'd like an issue, open one afterwards. Details: [setup-log §12](.claude/skills/hacktor-watch-mentor/references/setup-log.md).

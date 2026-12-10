@@ -44,6 +44,15 @@ You are coaching someone who is learning embedded development for the first time
 
 The learner uses VS Code on `~/zephyrproject/hacktor-workshop` with a `.vscode/` config (setup-log §14): Cmd+Shift+B builds, *Tasks: Run Task* flashes and opens the console, and VS Code terminals already have `env.sh` loaded. If IntelliSense shows red squiggles on Zephyr headers, the fix is to build once so `build-hacktor/compile_commands.json` matches the current step. Format only on demand: don't suggest format-on-save (it makes `git merge` of workshop steps noisy).
 
+## Inspecting a real watch: what is it, what is it doing?
+
+When the learner asks what the watch is doing, what hardware it has, or why a part doesn't work, use `references/setup-log.md` §15. In short:
+
+- **Before the first flash:** `esptool --port PORT chip-id` / `flash-id` ask the chip's ROM bootloader, whatever firmware is on it. Suggest `read-flash 0 ALL backup/factory-firmware.bin` once, so the original firmware can be restored.
+- **Logs:** the serial console (`python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200`) shows ROM boot lines, `*** Booting Zephyr OS build v4.4.0 ***`, then the app's `printk` lines. Init failures print a negative errno (-5 EIO = chip didn't answer).
+- **Shell (workshop firmware):** `device list`, `i2c scan i2c@60027000` (expect 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU), `kernel thread stacks`. Shell device names are node names, not `i2c1`; Tab completes them. Drivers appear only from the step that enables them.
+- **Hardware config** isn't discovered at runtime: it's the devicetree, readable on the laptop in `build-hacktor/zephyr/zephyr.dts`. `device list` and `i2c scan` check the real watch against it.
+
 ## Trying code without a watch: the emulator
 
 `scripts/emu.py` runs a build in Espressif's ESP32-S3 emulator (esp-emu 1.5.0, Linux build in a Podman container named `hacktor-emu`, inside the Podman VM `podman-machine-default`). The VM doesn't start on its own: if `emu.py` says it isn't running, the fix is `podman machine start`. Details are in `references/setup-log.md` §12 (emulator) and §13 (VM). The "Tools at a glance" table at the top of the setup log lists every tool.

@@ -225,7 +225,7 @@ ls /dev/cu.usb*                  # e.g. /dev/cu.usbmodem1101
 # Build, write the firmware with esptool (via `west flash -r esp32`), then open the serial console.
 bash build.sh --flash --port /dev/cu.usbmodem1101
 
-# You should see the shell prompt `hacktor:~$`. Try `app`, `device list`, `kernel threads`.
+# You should see the shell prompt `hacktor:~$`. Try `device list`, `kernel thread list` (more in §15).
 # Exit `screen` with: Ctrl-A then K then y.
 
 # If flashing fails to connect: hold BOOT (GPIO0), tap reset or replug, release BOOT, and retry.
@@ -564,3 +564,88 @@ Check it works: open `src/main.c`, hover `k_msleep` → shows its documentation;
 
 Tested: all paths in the config exist, the JSON parses, the terminal profile loads the venv and cross-compiler,
 and `clang-format --style=file:zephyr/.clang-format` runs on `src/main.c`. Opening VS Code itself wasn't tested here.
+
+---
+
+## 15. First time you plug in the watch: what is it, and what is it doing? (written 2026-12-10, not yet tried on a watch)
+
+Three layers, from "works with any firmware" to "needs the workshop firmware". Do them in this order on Saturday,
+**before** the first `west flash`. Every command assumes `source ~/zephyrproject/env.sh` and a USB-C *data* cable.
+
+### a) Find the port (macOS side)
+
+```bash
+ls /dev/cu.usbmodem*        # e.g. /dev/cu.usbmodem1101. Nothing? Try another cable: charge-only cables show nothing.
+# The ESP32-S3 talks USB by itself (no USB-serial chip). macOS lists it as "USB JTAG/serial debug unit",
+# vendor ID 0x303a (Espressif):
+system_profiler SPUSBDataType | grep -A6 -i "jtag"
+```
+
+### b) Ask the chip (esptool, works whatever firmware is on it)
+
+esptool talks to the ROM bootloader built into the chip, so it doesn't matter what firmware is installed.
+It resets the watch into download mode, so the running firmware stops until the next reset.
+
+```bash
+PORT=/dev/cu.usbmodem1101
+esptool --port $PORT chip-id             # chip model + revision, features (Wi-Fi, BLE, PSRAM size), crystal, MAC
+esptool --port $PORT flash-id            # flash chip maker/device ID and detected flash size
+esptool --port $PORT get-security-info   # secure boot / flash encryption: should be off on a dev watch
+
+# Back up the firmware the watch came with, so you can always put it back (takes a few minutes).
+# backup/ is gitignored. "ALL" = the whole flash, whatever its size.
+esptool --port $PORT read-flash 0 ALL ~/Desktop/github/smartwatch-with-zephyr/backup/factory-firmware.bin
+# Restore later with:  esptool --port $PORT write-flash 0 backup/factory-firmware.bin
+```
+
+If esptool can't connect: hold BOOT, tap reset (or replug), release BOOT, retry (same as §9).
+
+### c) Watch what it prints (serial console = the watch's DevTools console)
+
+```bash
+python -m serial.tools.miniterm --dtr 0 --rts 0 $PORT 115200     # exit with Ctrl+]
+# --dtr 0 --rts 0: don't reset the watch when the console connects.
+# Also in VS Code: Tasks: Run Task → console.
+```
+
+What you'll see after a reset, in order:
+1. **ROM bootloader lines** (`ESP-ROM:esp32s3-…`, `boot:0x…`, flash mode). An `Invalid image block, can't boot`
+   here means a flash-mode problem (the workshop `prj.conf` sets DOUT for this reason).
+2. `*** Booting Zephyr OS build v4.4.0 ***`: proof that your toolchain's firmware runs.
+3. The app's `printk` lines: `Hacktor Watch, step N. Owner: …`, `imu: LSM6DSL ready …`, and on failure
+   lines like `display: panel init failed: -5` (the number is a negative errno: -5 = EIO, the chip didn't answer;
+   -19 = ENODEV, the driver isn't there).
+
+The firmware the watch ships with may print different things, or nothing; that's fine, b) already told you what it is.
+
+### d) Ask the firmware (Zephyr shell, once the workshop firmware is flashed)
+
+The workshop `prj.conf` enables a shell (prompt `hacktor:~$`) with hardware tools. Press **Tab** to complete
+commands and device names; `help` lists everything. Device names are the devicetree node names
+(`i2c@60027000`, `gpio@60004000`), not the labels `i2c1` / `gpio0`; `device list` shows them.
+
+| Command | What it tells you |
+|---|---|
+| `device list` | Every driver and whether it started: display, touch, IMU, fuel gauge, haptics, buses |
+| `i2c scan i2c@60027000` | Which addresses answer on the watch's I2C bus (`i2c1`, the only one enabled). Expected from `app.overlay`: `0x15` touch (CST816; may only answer right after a touch, because it sleeps), `0x36` fuel gauge (MAX17048), `0x5a` haptics (DRV2605), `0x6a` IMU (LSM6DSL). This checks the real hardware, not the config. |
+| `i2c read_byte i2c@60027000 0x6a 0x0f` | One register: the IMU's WHO_AM_I, should be `0x6a` |
+| `gpio get gpio@60004000 21` | The charger status pin (low while charging) |
+| `kernel thread list`, `kernel thread stacks` | What's running, and how much of each stack is really used |
+| `kernel heap`, `kernel uptime`, `kernel version` | Heap usage, time since boot, Zephyr version |
+| `wifi scan`, `wifi status`, `net iface` | Network state (steps 10–11) |
+| `hello`, `buzz 1` | The workshop's own commands (step 1 shell, step 9 vibration motor) |
+
+Some of these only exist from the step that enables the matching driver; with `step-01` the I2C bus isn't
+compiled in yet (checked: the `step-01` build has no `i2c@60027000` device). The `solution` build has all of them.
+
+### e) The hardware config itself is on the laptop, not discovered
+
+Zephyr doesn't detect hardware at runtime: the devicetree describes it and is compiled into the firmware.
+The full merged result (board + `app.overlay`), with a comment on every line saying which file set it:
+
+```bash
+less ~/zephyrproject/build-hacktor/zephyr/zephyr.dts   # buses, pins, chip addresses the firmware expects
+grep -E "^CONFIG_" ~/zephyrproject/build-hacktor/zephyr/.config | less   # every Kconfig option that was turned on
+```
+
+`device list` and `i2c scan` on the watch then show whether the real hardware matches that file.
