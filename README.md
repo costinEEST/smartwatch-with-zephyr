@@ -337,6 +337,14 @@ Details: [setup-log.md §5 and §10](.claude/skills/hacktor-watch-mentor/referen
 - ESP32 emulator: https://github.com/espressif/esp-emulator · [support matrix](https://github.com/espressif/esp-emulator/blob/main/docs/guides/FEATURES.md#support-matrix) · [browser version](https://espressif.github.io/esp-emulator/)
 - *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt): [book page](https://www.packtpub.com/en-us/product/zephyr-rtos-cookbook-9781807429164) · [code samples](https://github.com/PacktPublishing/Zephyr-RTOS-Cookbook) · local copy in `backup/` (not committed), searchable by page with `books.py` ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 
+**Same chip, other framework (after the workshop)**
+- [ESP32-S3 Bench Guide](https://ionloft.com/esp-labs/#/?lang=en) ([web app source](https://github.com/agharsallah/esp-labs-web), [firmware](https://github.com/agharsallah/esp-labs), MIT): 32 hands-on labs for an ESP32-S3-DevKitC-1 N16R8. They cover display and buttons, Wi-Fi, RFID/NFC, Bluetooth LE and sound, with I2C sensors planned. The firmware is **Arduino-ESP32 on PlatformIO**, not Zephyr, and the board is a dev kit, not the watch. The in-browser "simulators" are interactive widgets: they explain what the firmware does, but they don't run your firmware the way esp-emu does. In Dec 2026, 7 of the 32 labs were marked as tested on a board and most of the rest as built but not yet flashed. Good for:
+  - its **board tour and "Go inside the chip"** pages, as a visual explanation of the ESP32-S3: cores, flash and PSRAM, the BOOT button on GPIO 0, the USB ports, and the antenna;
+  - the **Bluetooth LE labs (B1–B8)**, as a second explanation of advertising, connecting and pairing after the workshop's BLE step (step 10, course lab 03);
+  - comparing the same idea in Arduino and Zephyr, for example its lab 03 (ST7789 screen over SPI) against workshop step 2 (GC9A01 over SPI). The Arduino code calls a library directly; Zephyr goes through devicetree and a driver.
+  
+  Don't copy its code or pin numbers into the watch app: different framework, different board wiring.
+
 **Below Zephyr (after the workshop)**
 - *Bare-Metal Embedded C Programming* (Israel Gbati, Packt, Sep 2024, 448 pages): [book page](https://www.packtpub.com/en-us/product/bare-metal-embedded-c-programming-9781835463567) · [code samples](https://github.com/PacktPublishing/Bare-Metal-Embedded-C-Programming) · local copy in `backup/` (not committed), searchable by page with `books.py`. Firmware for an ARM STM32F4 board (NUCLEO-F411) written from scratch, with no RTOS and no vendor libraries: reading datasheets, building registers from memory addresses, then drivers for every common peripheral. Written for experienced engineers and for software developers moving into embedded. Not needed for Saturday, but it explains what Zephyr does for you.
 
