@@ -38,6 +38,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
+| **books.py** | Searches the two PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
 
 ---
@@ -951,3 +952,66 @@ Confirmed working in the emulator (level 4, 2026-12-11, native `solution` build)
 (8 MB in 87 s), both `west flash` commands and the §17 `esptool write-flash` (all with "Hash of data verified").
 The one exception is `buzz`, an **emulator limit**: the DRV2605 driver waits at boot for a bit the real chip clears by
 itself, which a fake register chip can't do (`haptic: driver init failed: -116`), so `buzz` answers -19.
+
+---
+
+## 19. Searching the books in `backup/`: `scripts/books.py` (2026-12-11)
+
+`backup/` (gitignored) holds two PDFs bought as personal copies. Reading a whole PDF is slow and costly for the AI
+(448 + 224 pages), so `books.py` turns each one into **one text file per page**, with the table of contents and both
+page numbers, and searches that. The text lives in `backup/text/`, so it's never committed either.
+
+| Slug | Book | PDF pages | Chapters |
+|---|---|---|---|
+| `zephyr-cookbook` | *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt) | 224 | 8: intro, west and app structure, Kconfig, devicetree, driver model, startup and threads, subsystems, user mode |
+| `bare-metal-c` | *Bare-Metal Embedded C Programming* (Gbati, Packt 2024) | 448 | 18: registers, toolchain, linker script and startup, Make, CMSIS, GPIO, SysTick, timers, UART, ADC, SPI, I2C, EXTI, RTC, watchdog, DMA, power |
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+
+# Once (and after adding a PDF to backup/): extract the text. ~20 s for both books.
+# `uv run` reads the script's PEP 723 header and fetches pypdf (+ Pillow) into uv's own cache:
+# nothing is installed in the system or in a venv.
+uv run --no-project scripts/books.py index
+
+# Search: a regex, case-insensitive, in every book. Skips contents, preface and index pages (--all keeps them).
+python3 -I scripts/books.py search 'k_work_submit'
+python3 -I scripts/books.py search 'linker script' --book bare-metal-c -C 2   # 2 lines of context
+python3 -I scripts/books.py toc --book zephyr-cookbook                         # chapters and sections, with pages
+python3 -I scripts/books.py show zephyr-cookbook 161                            # the text of PDF page 161
+
+# The pictures one page draws (figures, screenshots), saved under backup/text/<book>/img/:
+uv run --no-project scripts/books.py images zephyr-cookbook 27
+```
+
+Results look like `zephyr-cookbook p.140 (PDF 161)  How to do it…`: **printed page 140**, which is **page 161 of the
+PDF file**, in the section "How to do it…". Use the printed number to talk about the book and the PDF number to open it
+(a PDF viewer's "go to page", or `show`).
+
+How the text was made (and checked):
+
+- **pypdf's layout mode** (`extract_text(extraction_mode="layout")`) keeps the indentation of code listings and the
+  page's running header. Checked on the Cookbook's devicetree macros page (PDF 114) and a workqueue listing (PDF 161).
+- The publisher's index anchors (`idx_53cfa515`) are removed from the text.
+- Page numbers come from the PDF's page labels (`Cover`, `i`…`xx`, then `1`…), the contents from its bookmarks.
+- `index` skips a book whose PDF didn't change (size and date in `meta.json`); `--force` redoes it.
+
+**Figures:** pages share one pool of pictures inside the PDF (69 in the Cookbook), so `images` keeps only the ones
+the page actually draws. Checked: PDF 27 gives exactly Figure 1.1 (the build-flow diagram); PDF 114 (text and code)
+gives none. A diagram drawn with lines instead of a picture can't be saved this way: for that, look at the whole page.
+
+**Whole pages as images:** poppler's `pdftoppm` renders a PDF page as a picture. The AI's Read tool uses it to show
+PDF pages (`pages: "27"`), so it sees the page as printed: layout, figures, code boxes.
+
+```bash
+brew install poppler   # 2026-12-11: poppler 26.12.0. On this Intel Mac Homebrew builds most of it from source
+                       # (25 formulae; gnupg's test suite is the slow part): about 2 h 15 min (13:09 → 15:25).
+pdftoppm -v            # → pdftoppm version 26.12.0
+```
+
+To check a long `brew install` is still alive, from another terminal: `ls -lt ~/Library/Logs/Homebrew/*/ | head -5`.
+If the newest log's time keeps changing, it's working.
+
+**Copyright:** these are bought books. The AI summarises and cites the page (`p.140 (PDF 161)`); it doesn't paste long
+passages or whole listings into answers or into this repo. The book's own code samples are public on GitHub
+(links in the README's Resources).

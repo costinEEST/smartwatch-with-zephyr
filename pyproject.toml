@@ -24,3 +24,7 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.ty.src]
 include = [".claude/skills/hacktor-watch-mentor/scripts"]
+
+[tool.ty.analysis]
+# books.py fetches pypdf itself (PEP 723 header, `uv run`); it isn't a dev dependency.
+allowed-unresolved-imports = ["pypdf", "pypdf.**"]

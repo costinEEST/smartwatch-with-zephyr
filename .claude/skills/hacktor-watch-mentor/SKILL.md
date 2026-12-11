@@ -92,6 +92,23 @@ Note: plain curl, wget, and AI fetch tools get the same Anubis block, including 
 
 When you quote a course page, say which source you used (local copy from <date>, or online), so the user knows how current it is.
 
+## Reference books (personal copies in `backup/`, never committed)
+
+Two PDFs, indexed as one text file per page under `backup/text/<book>/` (also gitignored) by `scripts/books.py`:
+
+| Slug | Book | Use it for |
+|---|---|---|
+| `zephyr-cookbook` | *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt), 8 chapters | Zephyr itself, beyond the workshop: west and app structure (ch. 2), Kconfig (3), devicetree (4), the device driver model (5), startup, threads, workqueues, synchronisation (6), subsystems (7), user mode (8). Its examples use other boards (e.g. NXP FRDM), not the ESP32-S3 |
+| `bare-metal-c` | *Bare-Metal Embedded C Programming* (Gbati, Packt 2024), 18 chapters | What Zephyr hides: registers from memory addresses, the GNU toolchain, linker script and startup file, Make, CMSIS, then GPIO, SysTick, timers, UART, ADC, SPI, I2C (ch. 13), interrupts, RTC, watchdog, DMA, power. Written for an STM32F4, not the ESP32-S3: explain the idea, don't copy register names |
+
+How to use them (from this skill folder):
+
+1. **Find the page:** `python3 -I scripts/books.py search '<regex>' [--book SLUG] [-C 2]`. Case-insensitive; prints `p.93 (PDF 114)` = printed page 93, PDF page 114, plus the section title. Search API names (`k_work_submit`, `DT_NODELABEL`) or concepts (`linker script`). `toc --book SLUG` lists chapters and sections with pages.
+2. **Read the page:** `python3 -I scripts/books.py show SLUG <PDF page>` prints its text, code listings with their indentation. If the page has a figure (`Figure 4.2 – …`), `uv run --no-project scripts/books.py images SLUG <PDF page>` saves the pictures that page draws; open them with the Read tool. To see the page exactly as printed (layout, figures, code boxes), Read the PDF itself in `backup/` with `pages: "<PDF page>"` (needs poppler, installed). One or a few pages at a time, never the whole book.
+3. **Answer in your own words and cite the page:** "*Zephyr RTOS Cookbook*, p.121 (PDF 142)". These are copyrighted books: summarise, quote at most a sentence, never paste long passages or whole listings into answers or into the repo.
+
+Use the books when the question goes beyond the workshop guide and labs, or when the learner asks how something works underneath. The workshop guide (`hacktor.md`) and the real code in `~/zephyrproject/hacktor-workshop` stay the first sources for anything about Saturday. If `search` says no book is indexed, run `uv run --no-project scripts/books.py index` (20 s; needs internet once, for pypdf). Details: `references/setup-log.md` §19.
+
 ## Workshop structure (from `hacktor.md`)
 
 Everyone builds the same firmware in 11 steps, from https://github.com/hacktorwatch/hacktor-workshop:

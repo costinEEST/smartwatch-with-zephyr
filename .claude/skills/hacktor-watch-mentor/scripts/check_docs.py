@@ -74,7 +74,7 @@ SAFE = [
     r"west --version", r"west list\b.*", r"esptool version", r"(python3?|cmake|dtc|uv) --version",
     r"cat [^|;&>]+", r"grep [^|;&>]+", r"du -sh [^|;&>]+", r"ls [^|;&>]+",
     r"git (-C \S+ )?(status|describe|tag|log|rev-parse)\b[^>]*",
-    r"podman machine (inspect|list)\b.*", r"podman (ps|images|system df)\b.*", r"\S+-gcc --version",
+    r"podman machine (inspect|list)\b.*", r"podman (ps|images|system df)\b.*", r"\S+-gcc --version", r"pdftoppm -v",
 ]  # fmt: skip
 HISTORY = (
     "at the time",
@@ -497,6 +497,20 @@ def check_python(args: list[str], cwd: Path | None) -> list[str]:
     )
     if code != 0:
         return [f"FAIL: '{' '.join(target)} -h' failed: {out.strip()[:200]}"]
+    # argparse subcommands ("{index,search,toc}"): the flags belong to the subcommand's own -h.
+    subs = re.search(
+        r"\{([\w,-]+)\} \.\.\.", out
+    )  # "{a,b} ...", not an option's choices
+    first = next((o for o in opts if not o.startswith("-")), None)
+    if subs and first:
+        if first not in subs.group(1).split(","):
+            return [f"FAIL: no subcommand {first}"]
+        exe = "python3" if target[0] == "-I" else "python"
+        code, out = run([exe, *target, first, "-h"], cwd=cwd, timeout=30)
+        if code != 0:
+            return [
+                f"FAIL: '{' '.join(target)} {first} -h' failed: {out.strip()[:200]}"
+            ]
     flags = known_flags(out)
     opts = opts[: opts.index("--")] if "--" in opts else opts
     return [

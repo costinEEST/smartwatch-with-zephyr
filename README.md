@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] The two books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Every documented command checked by [check_docs.py](.claude/skills/hacktor-watch-mentor/scripts/check_docs.py) (2026-12-11): it found and fixed a non-existent shell command (`kernel heap`), a missing `cd` in the one-block setup and stale outputs ([setup-log §18](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Option 2 build environment (2026-12-11): the official SDK 1.0.1 in a container, in case the Intel-Mac compiler misbehaves ([setup-log §17](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] ESP32-S3 emulator to try firmware without a watch: boot, shell, fake I2C chips (see [Try it without the watch](#try-it-without-the-watch-emulator))
@@ -184,9 +185,11 @@ smartwatch-with-zephyr/
 │       ├── emu.py                     ← run a build in the ESP32-S3 emulator (Podman)
 │       ├── container_build.py         ← option 2: west build in the SDK 1.0.1 container (Podman)
 │       ├── check_docs.py              ← checks every documented command (static, outputs, fresh install, emulator)
+│       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md
 ├── vendor/      (gitignored)          ← clone of Hacktor-Watch-2.0 (hardware + bring-up Zephyr sample)
 └── backup/      (gitignored)          ← personal files: Zephyr RTOS Cookbook PDF, Bare-Metal Embedded C Programming PDF, README.old.md
+    └── text/                          ← books.py's per-page text index of those PDFs (generated)
 ```
 
 Folders that are still empty (courses, optional pages) don't show up in Git, since Git doesn't track empty folders.
@@ -332,10 +335,10 @@ Details: [setup-log.md §5 and §10](.claude/skills/hacktor-watch-mentor/referen
 - [Zephyr RTOS Workspace Setup Cheat Sheet](https://mcuoneclipse.com/2026/11/13/zephyr-rtos-workspace-setup-cheat-sheet-west-sdk-python-build-tools/) (MCU on Eclipse, Nov 2026): the same setup flow, compared step by step with ours in [setup-log §16](.claude/skills/hacktor-watch-mentor/references/setup-log.md)
 - [Practical Zephyr](https://interrupt.memfault.com/blog/practical_zephyr_basics) (Martin Lampacher, Memfault Interrupt blog): a tutorial series, recommended by the cheat sheet
 - ESP32 emulator: https://github.com/espressif/esp-emulator · [support matrix](https://github.com/espressif/esp-emulator/blob/main/docs/guides/FEATURES.md#support-matrix) · [browser version](https://espressif.github.io/esp-emulator/)
-- *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt): [book page](https://www.packtpub.com/en-us/product/zephyr-rtos-cookbook-9781807429164) · [code samples](https://github.com/PacktPublishing/Zephyr-RTOS-Cookbook) · local copy in `backup/` (not committed)
+- *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt): [book page](https://www.packtpub.com/en-us/product/zephyr-rtos-cookbook-9781807429164) · [code samples](https://github.com/PacktPublishing/Zephyr-RTOS-Cookbook) · local copy in `backup/` (not committed), searchable by page with `books.py` ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 
 **Below Zephyr (after the workshop)**
-- *Bare-Metal Embedded C Programming* (Israel Gbati, Packt, Sep 2024, 448 pages): [book page](https://www.packtpub.com/en-us/product/bare-metal-embedded-c-programming-9781835463567) · [code samples](https://github.com/PacktPublishing/Bare-Metal-Embedded-C-Programming) · local copy in `backup/` (not committed). Firmware for an ARM STM32F4 board (NUCLEO-F411) written from scratch, with no RTOS and no vendor libraries: reading datasheets, building registers from memory addresses, then drivers for every common peripheral. Written for experienced engineers and for software developers moving into embedded. Not needed for Saturday, but it explains what Zephyr does for you.
+- *Bare-Metal Embedded C Programming* (Israel Gbati, Packt, Sep 2024, 448 pages): [book page](https://www.packtpub.com/en-us/product/bare-metal-embedded-c-programming-9781835463567) · [code samples](https://github.com/PacktPublishing/Bare-Metal-Embedded-C-Programming) · local copy in `backup/` (not committed), searchable by page with `books.py`. Firmware for an ARM STM32F4 board (NUCLEO-F411) written from scratch, with no RTOS and no vendor libraries: reading datasheets, building registers from memory addresses, then drivers for every common peripheral. Written for experienced engineers and for software developers moving into embedded. Not needed for Saturday, but it explains what Zephyr does for you.
 
 | Chapters | Topic | Where Zephyr / the workshop does it for you |
 |---|---|---|
