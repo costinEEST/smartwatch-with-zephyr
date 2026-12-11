@@ -21,7 +21,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [ ] Optional: IoT lab 11 → `references/ocw/iothings/laboratoare/2025/lab11.html`, then run `python3 -I scripts/ocw2md.py --sync`
 - [ ] Read workshop steps 1–3 in [hacktor.md](.claude/skills/hacktor-watch-mentor/references/ocw/si/workshops/hacktor.md) ahead of time, plus labs [05 (LVGL)](.claude/skills/hacktor-watch-mentor/references/ocw/si/laboratoare/2026/05.md) and [02 (I2C)](.claude/skills/hacktor-watch-mentor/references/ocw/si/laboratoare/2026/02.md)
 - [ ] Optional: add `source ~/zephyrproject/env.sh` to the end of `~/.zshrc`, so every terminal (VS Code's too) is ready
-- [ ] Pack a USB-C cable that carries **data** (charge-only cables won't flash)
+- [ ] Pack a USB-C cable that carries **data** (charge-only cables won't flash), e.g. [UGREEN USB4 USB-C cable, 40 Gb/s, 0.8 m, 100 W (US506)](https://www.mobiledirect.ro/cablu-usb-type-c---ugreen-usb4--40gb-s-0-8m-100w-pd--us506-_is2u213x2t2y2.html)
 
 ### On Saturday
 
