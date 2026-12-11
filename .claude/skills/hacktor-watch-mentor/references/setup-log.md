@@ -584,6 +584,7 @@ Three layers, from "works with any firmware" to "needs the workshop firmware". D
 
 ```bash
 ls /dev/cu.usbmodem*        # e.g. /dev/cu.usbmodem1101. Nothing? Try another cable: charge-only cables show nothing.
+                            # Still nothing, or flashing fails: BOOT + RESET recovery in hardware.md → USB.
 # The ESP32-S3 talks USB by itself (no USB-serial chip). macOS lists it as "USB JTAG/serial debug unit",
 # vendor ID 0x303a (Espressif):
 system_profiler SPUSBDataType | grep -A6 -i "jtag"

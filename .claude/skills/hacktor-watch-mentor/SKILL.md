@@ -54,6 +54,7 @@ When the learner asks what the watch is doing, what hardware it has, or why a pa
 - **Logs:** the serial console (`python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200`) shows ROM boot lines, `*** Booting Zephyr OS build v4.4.0 ***`, then the app's `printk` lines. Init failures print a negative errno (-5 EIO = chip didn't answer).
 - **Shell (workshop firmware):** `device list`, `i2c scan i2c@60027000` (expect 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU), `kernel thread stacks`. Shell device names are node names, not `i2c1`; Tab completes them. Drivers appear only from the step that enables them.
 - **Crash** (`** FATAL EXCEPTION`, `EXCCAUSE n (reason)`, `PC 0x…`): decode `PC` with `${CROSS_COMPILE}addr2line -e <build>/zephyr/zephyr.elf -f -p -i 0x…` using the build that was flashed (§15 f). The chip is Xtensa LX7, not Arm: don't explain it as a Cortex-M HardFault (`references/arm-vs-xtensa.md`).
+- **USB / flashing trouble:** no driver needed on macOS; no `/dev/cu.usbmodem*` = charge-only cable. If flashing fails, hold BOOT, press and release RESET, release BOOT, then flash again (`references/hardware.md` → USB).
 - **Hardware config** isn't discovered at runtime: it's the devicetree, readable on the laptop in `build-hacktor/zephyr/zephyr.dts`. `device list` and `i2c scan` check the real watch against it.
 
 ## Trying code without a watch: the emulator

@@ -44,6 +44,14 @@ Note: the sample's README says "SPI3", but the overlay actually uses **SPI2** (F
 
 The watch exposes the ESP32-S3's built-in **USB Serial/JTAG** interface. On macOS it appears as `/dev/cu.usbmodem*`. The Zephyr console and shell run over it at 115200 baud.
 
+One USB-C cable does everything: flashing, the console and shell, JTAG debugging, and charging the battery.
+
+- **This Mac:** its ports are USB-C (Thunderbolt/USB4), so a USB-C to USB-C cable plugs in directly, with no adapter. macOS needs **no driver**: the chip speaks USB itself, there's no USB-serial chip (CH340, CP210x) in between.
+- **Cable:** it must carry data. Charge-only cables power the watch but no port appears. Speed doesn't matter: the ESP32-S3's USB is Full Speed (12 Mbit/s), so any data cable works and a USB4 cable is far more than needed.
+- **The port comes and goes:** each reset (flashing, the RESET button, a crash) makes the chip leave USB and come back. A console window then loses the connection: open it again. The number in `/dev/cu.usbmodem…` depends on which Mac port you use; check with `ls /dev/cu.usbmodem*`.
+- **Flashing needs no buttons:** esptool switches the chip into its ROM download mode over USB by itself.
+- **If flashing fails** ("no serial data received", or no port appears because the firmware hangs early), force download mode by hand: hold **BOOT**, press and release **RESET**, then release BOOT. The ROM bootloader takes over whatever firmware is on the watch, a port appears, and `west flash` works again. Press RESET afterwards to start the new firmware.
+
 ## Design notes (from Dan Tudose's article, 2026-11-05)
 
 Source: https://dantudose.github.io/articles/building-hacktor-watch/ (project page: https://dantudose.github.io/projects/hacktor-watch/)
