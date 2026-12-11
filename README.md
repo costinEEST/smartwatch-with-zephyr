@@ -222,6 +222,14 @@ Every tool, what it does, how to use it and how to check it: [setup-log → Tool
 
 Claude Code picks it up automatically in this folder. Just ask, for example: *"Explain TODO 2.1"* or *"what does `GPIO_ACTIVE_LOW` mean?"*.
 
+**Codex** reads skills from `.agents/skills/` instead. A link there points to the same folder, so both agents use one copy. It's not committed, so create it once per clone, from the repo root:
+
+```bash
+bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/costinEEST/dotfiles/main/scripts/convert-skill.py | python3 - --sync --target codex'
+```
+
+It links `.agents/skills/hacktor-watch-mentor` → `.claude/skills/hacktor-watch-mentor`, adds Codex's `agents/openai.yaml`, and lists both in `.git/info/exclude`. In Codex, start with *"Use $hacktor-watch-mentor"* (2026-12-11).
+
 ---
 
 ## Course pages (offline copies)
