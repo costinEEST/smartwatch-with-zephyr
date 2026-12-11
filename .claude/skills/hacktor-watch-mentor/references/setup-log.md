@@ -699,7 +699,8 @@ ${CROSS_COMPILE}addr2line -e ~/zephyrproject/build-hacktor/zephyr/zephyr.elf -f 
 (Option 2 builds: `-e ~/zephyrproject/build-hacktor-sdk101/zephyr/zephyr.elf`. The address above is from the test app,
 so against `build-hacktor` it would point somewhere unrelated.)
 
-**From the Arm books** (`arm-debugging`, `armv8-reversing`, see §19), what applies here and what doesn't:
+**From the Arm books** (`arm-debugging`, `armv8-reversing`, see §19), what applies here and what doesn't (the full
+comparison, with register windows and instruction tables: [arm-vs-xtensa.md](arm-vs-xtensa.md)):
 
 | Carries over to the watch | Arm-only, doesn't apply |
 |---|---|

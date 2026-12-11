@@ -53,7 +53,7 @@ When the learner asks what the watch is doing, what hardware it has, or why a pa
 - **Before the first flash:** `esptool --port PORT chip-id` / `flash-id` ask the chip's ROM bootloader, whatever firmware is on it. Suggest `read-flash 0 ALL backup/factory-firmware.bin` once, so the original firmware can be restored.
 - **Logs:** the serial console (`python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200`) shows ROM boot lines, `*** Booting Zephyr OS build v4.4.0 ***`, then the app's `printk` lines. Init failures print a negative errno (-5 EIO = chip didn't answer).
 - **Shell (workshop firmware):** `device list`, `i2c scan i2c@60027000` (expect 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU), `kernel thread stacks`. Shell device names are node names, not `i2c1`; Tab completes them. Drivers appear only from the step that enables them.
-- **Crash** (`** FATAL EXCEPTION`, `EXCCAUSE n (reason)`, `PC 0x…`): decode `PC` with `${CROSS_COMPILE}addr2line -e <build>/zephyr/zephyr.elf -f -p -i 0x…` using the build that was flashed (§15 f). The chip is Xtensa LX7, not Arm: don't explain it as a Cortex-M HardFault.
+- **Crash** (`** FATAL EXCEPTION`, `EXCCAUSE n (reason)`, `PC 0x…`): decode `PC` with `${CROSS_COMPILE}addr2line -e <build>/zephyr/zephyr.elf -f -p -i 0x…` using the build that was flashed (§15 f). The chip is Xtensa LX7, not Arm: don't explain it as a Cortex-M HardFault (`references/arm-vs-xtensa.md`).
 - **Hardware config** isn't discovered at runtime: it's the devicetree, readable on the laptop in `build-hacktor/zephyr/zephyr.dts`. `device list` and `i2c scan` check the real watch against it.
 
 ## Trying code without a watch: the emulator
@@ -75,6 +75,7 @@ When the learner asks what the watch is doing, what hardware it has, or why a pa
 | `references/ocw/si/cursuri/slides/LINKS.md` | Course slides (PDFs stored in the same folder) and YouTube recordings for the 12 SI courses. Regenerate with `python3 -I scripts/cursuri_links.py`. |
 | `references/glossary.md` | Explaining any embedded or Zephyr term |
 | `references/hardware.md` | Questions about chips, pins, buses, or I2C addresses on the watch |
+| `references/arm-vs-xtensa.md` | The CPU itself: registers, register windows, disassembly, crash dumps, or translating an Arm (STM32, Cortex-M) tutorial or book to the watch's Xtensa LX7 |
 | `references/datasheets/README.md` | Register-level work: LSM6DSL (step 7 pedometer, step 8 wrist tilt) and DRV2605 effects list (step 9, `buzz`). It gives the exact section and PDF page for each register. Open the PDF at that page; don't quote register bits from memory. Schematic: `vendor/Hacktor-Watch-2.0/Hardware/hacktor_watch2.pdf`. |
 | `references/setup-log.md` | Install, build, or flash problems, or repeating the setup |
 | `scripts/check_docs.py` | After changing any command in the docs: `python3 -I scripts/check_docs.py` (levels 1–2) must pass; add `--levels 1,2,4` when watch-shell or flash commands changed. Conventions (`# → output`, placeholders) in setup-log §18. Before telling the learner a shell command, check it exists in the firmware: level 4 runs every one the docs mention. |
