@@ -37,6 +37,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **VS Code C setup** | IntelliSense, formatting and build tasks for the firmware, like a `tsconfig` + npm scripts | `~/zephyrproject/hacktor-workshop/.vscode/` | `code ~/zephyrproject/hacktor-workshop`, then Cmd+Shift+B to build | hover `k_msleep` in `src/main.c` shows docs (§14) |
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
+| **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
 
 ---
@@ -86,7 +87,7 @@ west --version          # → v1.5.0
 #   .    = make the current folder the workspace
 west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.4.2 .
 
-cat zephyr/VERSION      # → 4.4.2
+cat zephyr/VERSION      # → 4.4.2 at the time (§10 later switched to v4.4.0)
 cat zephyr/SDK_VERSION  # → 1.0.1  (the compiler-SDK version this Zephyr release expects)
 
 # Download every module listed in zephyr/west.yml at the exact pinned revisions (like `npm ci`).
@@ -522,6 +523,8 @@ podman stop hacktor-emu        # stop the emulator if it keeps running
 
 podman images                  # downloaded images (debian:stable-slim, ci-base, hacktor-zephyr)
 podman system df               # how much disk the images use inside the VM
+podman machine ssh sudo fstrim -av   # give deleted space back to the Mac: the VM's disk file only grows otherwise
+                                     # (2026-12-11, after §18's level 3: 24 GB → 13 GB)
 podman pull docker.io/library/debian:stable-slim   # refresh that image (optional)
 ```
 
@@ -592,7 +595,8 @@ It resets the watch into download mode, so the running firmware stops until the 
 
 ```bash
 PORT=/dev/cu.usbmodem1101
-esptool --port $PORT chip-id             # chip model + revision, features (Wi-Fi, BLE, PSRAM size), crystal, MAC
+esptool --port $PORT chip-id             # chip type + revision, features, crystal, MAC (the S3 has no separate chip ID:
+                                         # esptool warns "ESP32-S3 has no chip ID" and prints the MAC instead)
 esptool --port $PORT flash-id            # flash chip maker/device ID and detected flash size
 esptool --port $PORT get-security-info   # secure boot / flash encryption: should be off on a dev watch
 
@@ -635,7 +639,7 @@ commands and device names; `help` lists everything. Device names are the devicet
 | `i2c read_byte i2c@60027000 0x6a 0x0f` | One register: the IMU's WHO_AM_I, should be `0x6a` |
 | `gpio get gpio@60004000 21` | The charger status pin (low while charging) |
 | `kernel thread list`, `kernel thread stacks` | What's running, and how much of each stack is really used |
-| `kernel heap`, `kernel uptime`, `kernel version` | Heap usage, time since boot, Zephyr version |
+| `kernel uptime`, `kernel version` | Time since boot, Zephyr version. (`kernel heap` needs `CONFIG_SYS_HEAP_RUNTIME_STATS=y` and `kernel reboot` needs `CONFIG_REBOOT=y`; neither is in the workshop `prj.conf`. Type `kernel` + Tab to see what is) |
 | `wifi scan`, `wifi status`, `net iface` | Network state (steps 10–11) |
 | `hello`, `buzz 1` | The workshop's own commands (step 1 shell, step 9 vibration motor) |
 
@@ -693,7 +697,7 @@ cd ~/zephyrproject
 cat .west/config   # the workspace settings: manifest = zephyr/west.yml, base = zephyr.
                    # .west/ is what makes this folder a workspace, like the folder holding package.json.
 west list          # every project: name, path, pinned commit, URL (68 rows: zephyr + 67 modules). Like `npm ls --depth 0`.
-du -sh zephyr modules   # → 1.5G zephyr, 5.0G modules (most of the ~7 GB)
+du -sh zephyr modules   # → 1.4G zephyr, 5.0G modules (2026-12-11; most of the ~7 GB)
 ```
 
 ### Optional: download fewer modules (project filter). Not applied here
@@ -732,6 +736,7 @@ west blobs fetch hal_espressif                                             # §6
 # §5: download + verify the SDK 0.17.4 ESP32-S3 GCC into ~/zephyr-toolchains (commands in §5)
 # §7: create ~/zephyrproject/env.sh (venv + ZEPHYR_BASE + ZEPHYR_TOOLCHAIN_VARIANT + CROSS_COMPILE)
 source ~/zephyrproject/env.sh
+cd ~/zephyrproject                                                         # back from §5's ~/zephyr-toolchains
 git clone https://github.com/hacktorwatch/hacktor-workshop                 # §10
 west build -p -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop
 ```
@@ -857,9 +862,10 @@ esptool --port /dev/cu.usbmodemXXXX --baud 921600 --before default-reset --after
 
 ```bash
 podman machine stop                       # frees the VM's RAM; start it again before the next container build
-# Remove option 2 completely (frees ~9 GB inside the VM; the VM's disk file on the Mac doesn't shrink by itself):
+# Remove option 2 completely (frees ~9 GB inside the VM):
 podman rmi localhost/hacktor-zephyr:sdk-1.0.1 ghcr.io/zephyrproject-rtos/ci-base:v0.30.0
 rm -rf ~/zephyrproject/build-hacktor-sdk101
+podman machine ssh sudo fstrim -av   # the VM's disk file on the Mac doesn't shrink by itself: this gives the space back
 ```
 
 ### Limits
@@ -871,3 +877,77 @@ rm -rf ~/zephyrproject/build-hacktor-sdk101
   the container build's own file lists Linux compiler paths the Mac can't run.
 - **VS Code tasks** (Cmd+Shift+B) still run option 1. Use the script in a terminal for option 2.
 - After a reboot: `podman machine start` first, or the script stops with "the Podman VM is not running".
+
+---
+
+## 18. Checking that the documented commands are right: `scripts/check_docs.py` (2026-12-11)
+
+The docs hold ~180 command lines. `check_docs.py` reads every ```` ```bash ```` block in `README.md`, `SKILL.md` and
+`references/*.md` (so it follows the docs when they change) and checks them at four levels. Run it after
+editing any doc. From the skill folder:
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/check_docs.py                  # levels 1 + 2: ~30 s, no VM needed
+python3 -I scripts/check_docs.py --levels 1,2,4   # + the emulator: ~4 min, needs `podman machine start`
+python3 -I scripts/check_docs.py --levels all     # + the fresh install: needs the VM and internet, ~15 min
+python3 -I scripts/check_docs.py -v               # also list what passed, with the replies
+```
+
+It prints `FAIL` / `WARN` / `MANUAL` lines with `file:line`, then a summary. Exit code 1 if anything failed.
+
+| Level | What it does | Catches |
+|---|---|---|
+| **1 static** | For each command: the program exists (with `env.sh` loaded); each subcommand and option is real, asked from the tool's own help (`west flash -d DIR --no-rebuild -H` for runner options like `--esp-device`); `bash -n` syntax; Python scripts answer `-h` and know the options used; relative links in the Markdown point to files | Typos and invented options: `esptool chipid`, `uv pip instal`, `podman machine sett`, `git status --porcelian`, `west flash --esp-devce`, a renamed script |
+| **2 outputs** | Lines that say what they print (`west --version  # → v1.5.0`) are **run**, if they're on a read-only list (`--version`, `cat`, `grep`, `du`, `west list`, `git status/tag/describe`, `podman machine inspect`…), and the output compared | Docs that went stale: versions, sizes, VM settings |
+| **3 fresh install** | Replays the §16 "whole setup as one block" in a new Ubuntu 24.04 container: `uv venv`, `west init`, `west update`, Python packages, blobs, the §5 compiler (Linux build of the same SDK 0.17.4 GCC, checksum-verified the same way), the real `env.sh`, `git clone`, `west build` | Steps missing or in the wrong order; dead URLs; changed checksums |
+| **4 emulator** | (a) Boots the `solution` firmware in esp-emu with **fake I2C chips** at the watch's addresses, each answering the chip ID its driver checks (touch 0x15, fuel gauge 0x36, haptics 0x5a, IMU 0x6a), then **types every watch-shell command** the docs mention and checks the reply. (b) Starts esp-emu in **download mode** (`--strap-mode 0x04 --uart-tcp`) and runs every documented `esptool --port …` and `west flash --esp-device …` command, with the USB port swapped for `socket://127.0.0.1:5555` | Shell commands that don't exist in this firmware; wrong device names; `i2c scan` missing a chip; esptool / flash commands with wrong options or offsets |
+
+**Level 3 result (2026-12-11):** all 15 lines of the §16 block passed in a fresh Ubuntu 24.04 container in
+12 minutes: uv fetched Python 3.13.18, `west update` cloned every module, the SDK 0.17.4 Linux GCC passed its
+checksum, and `west build` of the freshly cloned `hacktor-workshop` (`solution`) gave **0 compiler warnings** and a
+`zephyr.bin` of 1,080,904 bytes, exactly the same size as the native build on this Mac. (The log's only
+"warning:" lines are `apt-get` skipping man pages.) The container is deleted afterwards; its log is kept in a
+temporary folder, printed at the end of the run. The run grew the VM's disk file to 24 GB;
+`podman machine ssh sudo fstrim -av` gave it back (13 GB after, see §13).
+
+Level 3 only changes what can't run on Linux, and says so in its report: `brew install` → `apt-get install`
+of the same tools; in §5 `macos-x86_64` → `linux-x86_64`, `gh release download` → `wget`, `shasum` → `sha256sum`.
+Level 4 needs a build of the `solution` code in `build-hacktor` or `build-hacktor-sdk101`.
+
+**Safety:** nothing changes on the Mac. Commands that install, delete or write are only checked at level 1.
+Containers are named `hacktor-check-*` and removed afterwards. Lesson learned while writing it: `west flash -d DIR -H`
+silently **rebuilds** DIR first; the checker passes `--no-rebuild`.
+
+With the VM stopped, level 2 skips the `podman` lines (their output depends on the VM's state) instead of failing.
+
+**What no level can run** (listed as `MANUAL`): `ls /dev/cu.usb*`, the serial console (`miniterm`) and anything else on
+a real USB port. The console output goes to stdout in the emulator, not to a port.
+
+### Conventions when writing docs (so the checker can read them)
+
+- Commands go in ```` ```bash ```` blocks. Shell commands typed on the watch go in the §15 table's first column,
+  or in the README line "On the watch console:".
+- `# → text` **on the same line** = what the command prints. Level 2 checks it if the command is read-only.
+  Put `"exact text"` in quotes to compare exactly; words after ` (` are an explanation and are ignored.
+  Write `at the time` in it for history that's no longer true (`# → 4.4.2 at the time (…)`): it's then skipped.
+- Placeholders: `/dev/cu.usbmodemXXXX`, `$PORT`, `<pin>`, `[1..123]`. Level 4 fills in real values.
+
+### What it found on its first runs (all fixed)
+
+| Where | Problem | Fix |
+|---|---|---|
+| §15 table | `kernel heap` isn't a command in this firmware: the shell printed the `kernel` help list instead | Removed; the table now says `kernel heap` needs `CONFIG_SYS_HEAP_RUNTIME_STATS=y` (and `kernel reboot` needs `CONFIG_REBOOT=y`) |
+| §15 b) | `esptool chip-id` warns "ESP32-S3 has no chip ID" and prints the MAC | Comment corrected: chip type, revision, features, crystal and MAC come from esptool's connection banner |
+| §16 one block | After the §5 commands you're in `~/zephyr-toolchains`, so `git clone` and `west build` ran in the wrong folder | Added `cd ~/zephyrproject` |
+| §3 | `cat zephyr/VERSION  # → 4.4.2`: true when written, not since the switch to v4.4.0 (§10) | Marked `at the time` |
+| §16 | `du -sh zephyr modules`: 1.4G now, not 1.5G | Updated, with the date |
+| `scripts/ocw2md.py` | No `-h` (it treated `-h` as a file name) | Added `-h` / `--help` |
+
+Confirmed working in the emulator (level 4, 2026-12-11, native `solution` build): every documented shell command
+(`device list`, `i2c scan i2c@60027000` → 15, 36, 5a, 6a, plus esp-emu's own EEPROM at 50; `i2c read_byte … 0x0f`
+→ `0x6a`; `gpio get`; `kernel thread list/stacks`, `kernel uptime/version`; `wifi status/scan`; `net iface`;
+`hello`, `app`, `notify`, `quiz`), and `esptool chip-id`, `flash-id`, `get-security-info`, `read-flash 0 ALL`
+(8 MB in 87 s), both `west flash` commands and the §17 `esptool write-flash` (all with "Hash of data verified").
+The one exception is `buzz`, an **emulator limit**: the DRV2605 driver waits at boot for a bit the real chip clears by
+itself, which a fake register chip can't do (`haptic: driver init failed: -116`), so `buzz` answers -19.

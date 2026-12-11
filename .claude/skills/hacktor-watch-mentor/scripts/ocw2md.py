@@ -414,6 +414,9 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
+    if args[0] in {"-h", "--help"}:
+        print(__doc__)
+        sys.exit(0)
     if args[0] == "--sidebar":
         print_sidebar(args[1])
     elif args[0] == "--sync":

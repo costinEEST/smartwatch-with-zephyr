@@ -76,6 +76,7 @@ When the learner asks what the watch is doing, what hardware it has, or why a pa
 | `references/hardware.md` | Questions about chips, pins, buses, or I2C addresses on the watch |
 | `references/datasheets/README.md` | Register-level work: LSM6DSL (step 7 pedometer, step 8 wrist tilt) and DRV2605 effects list (step 9, `buzz`). It gives the exact section and PDF page for each register. Open the PDF at that page; don't quote register bits from memory. Schematic: `vendor/Hacktor-Watch-2.0/Hardware/hacktor_watch2.pdf`. |
 | `references/setup-log.md` | Install, build, or flash problems, or repeating the setup |
+| `scripts/check_docs.py` | After changing any command in the docs: `python3 -I scripts/check_docs.py` (levels 1–2) must pass; add `--levels 1,2,4` when watch-shell or flash commands changed. Conventions (`# → output`, placeholders) in setup-log §18. Before telling the learner a shell command, check it exists in the firmware: level 4 runs every one the docs mention. |
 | `references/workshop.md` | Agenda, logistics, and what to bring |
 
 ## Course pages: offline copy or online
