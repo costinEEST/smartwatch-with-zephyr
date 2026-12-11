@@ -13,6 +13,8 @@ exact pages in the PDF afterwards to see code listings and figures as printed.
 Books (slug: file):
   zephyr-cookbook  Zephyr RTOS Cookbook (Jamil, Bourjilat, Packt): Zephyr recipes
   bare-metal-c     Bare-Metal Embedded C Programming (Gbati, Packt 2024): what Zephyr hides
+  arm-debugging    Practical Debugging for Embedded ARM Systems (Vidović, Packt 2026): faults, tracing
+  armv8-reversing  Reverse Engineering Armv8-A Systems (Kim, Packt 2025): Arm64 kernel, firmware, TrustZone
 
 Usage, from the skill folder:
     uv run scripts/books.py index                    # once, and after adding a PDF (needs pypdf: uv fetches it)
@@ -47,6 +49,14 @@ BOOKS = {
         "bare-metal-c",
         "Bare-Metal Embedded C Programming (Gbati, Packt 2024)",
     ),
+    "Practical Debugging for Embedded ARM": (
+        "arm-debugging",
+        "Practical Debugging for Embedded ARM Systems (Vidović, Packt 2026)",
+    ),
+    "Reverse Engineering Armv8-A": (
+        "armv8-reversing",
+        "Reverse Engineering Armv8-A Systems (Kim, Packt 2025)",
+    ),
 }
 INDEX_MARK = re.compile(
     r"idx_[0-9a-f]{8}"
@@ -74,6 +84,46 @@ def outline(reader, items, labels: list[str], depth: int = 0) -> list[dict]:
             {"depth": depth, "title": title, "pdf": n, "label": labels[n - 1]}
         )
     return entries
+
+
+def guess_labels(texts: list[str], labels: list[str]) -> list[str]:
+    """Some PDFs have no page labels (every label is just the PDF number). Then read the
+    printed number from the running header ("3      Chapter title" / "Chapter 1      2")
+    and use the most common PDF-minus-printed offset. Pages before it are "front"."""
+    if any(label != str(i) for i, label in enumerate(labels, 1)):
+        return labels  # real labels: keep them
+    offsets: dict[int, int] = {}
+    for i, text in enumerate(texts, 1):
+        first = text.split("\n", 1)[0]
+        m = re.match(r"\s*(\d+)\s{2,}\S", first) or re.search(
+            r"\S\s{2,}(\d+)\s*$", first
+        )
+        if m and 0 < int(m.group(1)) < i:
+            off = i - int(m.group(1))
+            offsets[off] = offsets.get(off, 0) + 1
+    if not offsets:
+        return labels
+    off, count = max(offsets.items(), key=lambda kv: kv[1])
+    if count < max(10, len(texts) // 4):
+        return labels  # not convincing: keep PDF numbers
+    return [str(i - off) if i > off else "front" for i in range(1, len(texts) + 1)]
+
+
+def merge_chapter_numbers(toc: list[dict]) -> list[dict]:
+    """Bookmarks like "1" + "A Brief History..." on the same page -> "Chapter 1: A Brief History..."."""
+    merged: list[dict] = []
+    for entry in toc:
+        prev = merged[-1] if merged else None
+        if (
+            prev
+            and re.fullmatch(r"\d+", prev["title"])
+            and prev["pdf"] == entry["pdf"]
+            and prev["depth"] == entry["depth"]
+        ):
+            prev["title"] = f"Chapter {prev['title']}: {entry['title']}"
+            continue
+        merged.append(entry)
+    return merged
 
 
 def index(force: bool) -> None:
@@ -109,22 +159,24 @@ def index(force: bool) -> None:
                 summary.append(meta)
                 continue
         reader = pypdf.PdfReader(pdf)
-        labels = reader.page_labels
-        out.mkdir(parents=True, exist_ok=True)
-        for old in out.glob("p*.txt"):
-            old.unlink()
-        for i, page in enumerate(reader.pages, 1):
+        texts = []
+        for page in reader.pages:
             try:
                 text = page.extract_text(extraction_mode="layout")
             except Exception:  # a broken page shouldn't stop the book
                 text = page.extract_text() or ""
             text = INDEX_MARK.sub("", text)
             text = "\n".join(line.rstrip() for line in text.splitlines())
-            text = re.sub(r"\n{3,}", "\n\n", text).strip()
+            texts.append(re.sub(r"\n{3,}", "\n\n", text).strip())
+        labels = guess_labels(texts, list(reader.page_labels))
+        out.mkdir(parents=True, exist_ok=True)
+        for old in out.glob("p*.txt"):
+            old.unlink()
+        for i, text in enumerate(texts, 1):
             (out / f"p{i:04d}.txt").write_text(
                 f"[p.{labels[i - 1]} (PDF {i})]\n{text}\n"
             )
-        toc = outline(reader, reader.outline, labels)
+        toc = merge_chapter_numbers(outline(reader, reader.outline, labels))
         meta = {
             **stamp,
             "slug": slug,

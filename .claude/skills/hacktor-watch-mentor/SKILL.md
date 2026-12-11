@@ -94,12 +94,14 @@ When you quote a course page, say which source you used (local copy from <date>,
 
 ## Reference books (personal copies in `backup/`, never committed)
 
-Two PDFs, indexed as one text file per page under `backup/text/<book>/` (also gitignored) by `scripts/books.py`:
+Four PDFs, indexed as one text file per page under `backup/text/<book>/` (also gitignored) by `scripts/books.py`:
 
 | Slug | Book | Use it for |
 |---|---|---|
 | `zephyr-cookbook` | *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt), 8 chapters | Zephyr itself, beyond the workshop: west and app structure (ch. 2), Kconfig (3), devicetree (4), the device driver model (5), startup, threads, workqueues, synchronisation (6), subsystems (7), user mode (8). Its examples use other boards (e.g. NXP FRDM), not the ESP32-S3 |
 | `bare-metal-c` | *Bare-Metal Embedded C Programming* (Gbati, Packt 2024), 18 chapters | What Zephyr hides: registers from memory addresses, the GNU toolchain, linker script and startup file, Make, CMSIS, then GPIO, SysTick, timers, UART, ADC, SPI, I2C (ch. 13), interrupts, RTC, watchdog, DMA, power. Written for an STM32F4, not the ESP32-S3: explain the idea, don't copy register names |
+| `arm-debugging` | *Practical Debugging for Embedded ARM Systems* (Vidović, Packt 2026), 5 chapters | Debugging technique: debug interfaces (ch. 2), breakpoints, symbols, `printf`/RTT, registers, memory, call stack (3), tracing, RTOS awareness, power profiling (4), crash analysis, watchdogs, RTOS pitfalls, leaks, overflows, null pointers (5). Cortex-M with J-Link and Ozone: map HardFault to Zephyr's fatal error output, J-Link to the ESP32-S3's built-in USB-JTAG |
+| `armv8-reversing` | *Reverse Engineering Armv8-A Systems* (Kim, Packt 2025), 15 chapters | Rarely needed: 64-bit Arm on Linux (Raspberry Pi, QEMU), TrustZone. Use only for the ELF format (ch. 2, what's inside `zephyr.elf`) and basic static analysis with readelf/objdump (ch. 9) |
 
 How to use them (from this skill folder):
 

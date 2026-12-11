@@ -41,7 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
-- [x] The two books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
+- [x] The four books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Every documented command checked by [check_docs.py](.claude/skills/hacktor-watch-mentor/scripts/check_docs.py) (2026-12-11): it found and fixed a non-existent shell command (`kernel heap`), a missing `cd` in the one-block setup and stale outputs ([setup-log §18](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Option 2 build environment (2026-12-11): the official SDK 1.0.1 in a container, in case the Intel-Mac compiler misbehaves ([setup-log §17](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] ESP32-S3 emulator to try firmware without a watch: boot, shell, fake I2C chips (see [Try it without the watch](#try-it-without-the-watch-emulator))
@@ -188,7 +188,7 @@ smartwatch-with-zephyr/
 │       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md
 ├── vendor/      (gitignored)          ← clone of Hacktor-Watch-2.0 (hardware + bring-up Zephyr sample)
-└── backup/      (gitignored)          ← personal files: Zephyr RTOS Cookbook PDF, Bare-Metal Embedded C Programming PDF, README.old.md
+└── backup/      (gitignored)          ← personal files: four book PDFs (see Resources), README.old.md
     └── text/                          ← books.py's per-page text index of those PDFs (generated)
 ```
 
@@ -365,3 +365,18 @@ Video courses by the same author, Israel Gbati (Packt, 2026). All three use an *
 | [Wearable Innovations: Engineering Smartwatches from Scratch](https://www.packtpub.com/en-us/product/wearable-innovations-engineering-smartwatches-from-scratch-9781808493072) | 17 h 4 min | Health-tracking basics (PPG, heart rate, SpO2). UART, timebase, ADC, SPI and I2C drivers. A MAX30102 pulse-oximeter driver and its heart-rate and SpO2 algorithms. RTC clock and alarms. Shows the readings live on a GC9A01 round display. | **Closest match.** Same round display (GC9A01, step 2) and the same "clock + sensor + screen" project. Its I2C register and burst reads mirror step 7. The watch has no pulse sensor. |
 | [Advanced Data Structures and Peripheral Integration for Microcontrollers](https://www.packtpub.com/en-us/product/advanced-data-structures-and-peripheral-integration-for-microcontrollers-9781808493690) | 9 h 45 min | Memory (SRAM, Flash, endianness), static vs `malloc` allocation, bit packing, linked lists, memory pools, linear, circular and priority queues, all wired to UART, ADC, DMA and RTC. | Explains what Zephyr gives you ready-made: `k_msgq`, `k_fifo`, `k_mem_slab`, ring buffers. Useful context for the RAM budget (dram0 at 83%). |
 | [AI-Assisted Embedded Driver Engineering](https://www.packtpub.com/en-us/product/ai-assisted-embedded-driver-engineering-9781808499074) | 7 h 16 min | Spec-first driver work with an AI assistant in VS Code: reference GPIO and UART drivers, aligning the AI to project standards, small reviewable patches, then timer/PWM, ADC and EXTI drivers with test harnesses and logs. | Same idea as this repo's mentor skill: give the AI the project's rules, ask for small diffs, verify on the target. |
+
+**Debugging and Arm (after the workshop)**
+
+Both books are about **Arm** chips. The watch's ESP32-S3 is an **Xtensa** chip, so the ideas carry over, but the register names, fault handlers and tools don't. Local copies in `backup/` (not committed), searchable by page with `books.py`.
+
+- *Practical Debugging for Embedded ARM Systems* (Nino Vidović, Packt, Apr 2026, 178 pages): [book page](https://www.packtpub.com/en-us/product/practical-debugging-for-embedded-arm-systems-9781806673100) · [code samples](https://github.com/PacktPublishing/-Practical-Debugging-for-Embedded-ARM-Systems). Debugging Cortex-M microcontrollers with a SEGGER J-Link and the Ozone debugger, on STM32 examples. Short and practical; the closest of the four books to what goes wrong on Saturday.
+
+  | Chapters | Topic | On the Hacktor Watch |
+  |---|---|---|
+  | 1–2 | History of debugging; debug interfaces (JTAG, SWD) and what a debug setup costs | The ESP32-S3 has a built-in USB-JTAG on the same USB-C cable: no probe needed |
+  | 3 | Boot and reset states, disassembly, debug symbols, breakpoints, `printf` over UART/SWO/RTT, registers, memory, call stack | `printk` and the Zephyr shell over USB (setup-log §15); `zephyr.elf` keeps the symbols |
+  | 4 | Software and hardware tracing (ITM, ETM), live variables, power profiling, RTOS awareness, monitor mode | Zephyr's `kernel thread list`; logging levels in `prj.conf` |
+  | 5 | Crash analysis (HardFault), watchdogs, RTOS multitasking pitfalls, memory leaks, buffer overflows, null pointers, communication errors | A Zephyr fatal error prints the faulting address and thread instead of a HardFault; I2C error codes such as -5 (EIO, no answer) and -19 (ENODEV) in steps 3–9 |
+
+- *Reverse Engineering Armv8-A Systems* (Austin Kim, Packt, Aug 2025, 447 pages): [book page](https://www.packtpub.com/en-us/product/reverse-engineering-armv8-a-systems-9781835088920) · [code samples](https://github.com/PacktPublishing/Reverse-Engineering-Armv8-A-Systems). Reading and analysing 64-bit Arm binaries on Linux, with a Raspberry Pi and QEMU: Arm64 instructions, the ELF format, static analysis (readelf, objdump, Ghidra, IDA), dynamic analysis (GDB, uftrace), then TrustZone and Arm security features. Written for system software engineers and security researchers. The furthest from the watch: phone- and server-class chips running Linux, not a microcontroller running an RTOS. The parts that apply to any firmware: chapter 2 (ELF, the format of `zephyr.elf`) and chapter 9 (basic static analysis: symbols, sections, disassembly).

@@ -38,7 +38,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
-| **books.py** | Searches the two PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
+| **books.py** | Searches the four PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
 
 ---
@@ -957,19 +957,30 @@ itself, which a fake register chip can't do (`haptic: driver init failed: -116`)
 
 ## 19. Searching the books in `backup/`: `scripts/books.py` (2026-12-11)
 
-`backup/` (gitignored) holds two PDFs bought as personal copies. Reading a whole PDF is slow and costly for the AI
-(448 + 224 pages), so `books.py` turns each one into **one text file per page**, with the table of contents and both
+`backup/` (gitignored) holds four PDFs bought as personal copies. Reading a whole PDF is slow and costly for the AI
+(178 to 448 pages each), so `books.py` turns each one into **one text file per page**, with the table of contents and both
 page numbers, and searches that. The text lives in `backup/text/`, so it's never committed either.
 
 | Slug | Book | PDF pages | Chapters |
 |---|---|---|---|
 | `zephyr-cookbook` | *Zephyr RTOS Cookbook* (Jamil, Bourjilat, Packt) | 224 | 8: intro, west and app structure, Kconfig, devicetree, driver model, startup and threads, subsystems, user mode |
 | `bare-metal-c` | *Bare-Metal Embedded C Programming* (Gbati, Packt 2024) | 448 | 18: registers, toolchain, linker script and startup, Make, CMSIS, GPIO, SysTick, timers, UART, ADC, SPI, I2C, EXTI, RTC, watchdog, DMA, power |
+| `arm-debugging` | *Practical Debugging for Embedded ARM Systems* (Vidović, Packt 2026) | 178 | 5: history, debug interfaces, basic features (breakpoints, printf/RTT, call stack), advanced (tracing, RTOS awareness, power), practice (crashes, watchdogs, RTOS pitfalls, memory bugs) |
+| `armv8-reversing` | *Reverse Engineering Armv8-A Systems* (Kim, Packt 2025) | 447 | 15: Arm64 architecture and instructions, ELF, reverse engineering, Linux kernel, static and dynamic analysis, uftrace, TrustZone, Arm security features |
+
+Adding a book (2026-12-11, the two Arm books): move the PDF into `backup/` with a readable name (`Title (Author, Publisher Year).pdf`),
+add a line to `BOOKS` at the top of `books.py` (part of the file name → slug and short title), then run `index` again.
+Books already indexed are skipped. ~16 s for both new books.
+
+```bash
+mv -n ~/Desktop/9781835088920.pdf "backup/Reverse Engineering Armv8-A Systems (Austin Kim, Packt 2025).pdf"
+mv -n ~/Desktop/9781806673117.pdf "backup/Practical Debugging for Embedded ARM Systems (Nino Vidović, Packt 2026).pdf"
+```
 
 ```bash
 cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
 
-# Once (and after adding a PDF to backup/): extract the text. ~20 s for both books.
+# Once (and after adding a PDF to backup/): extract the text. ~20 s per two books; books already indexed are skipped.
 # `uv run` reads the script's PEP 723 header and fetches pypdf (+ Pillow) into uv's own cache:
 # nothing is installed in the system or in a venv.
 uv run --no-project scripts/books.py index
@@ -994,6 +1005,9 @@ How the text was made (and checked):
   page's running header. Checked on the Cookbook's devicetree macros page (PDF 114) and a workqueue listing (PDF 161).
 - The publisher's index anchors (`idx_53cfa515`) are removed from the text.
 - Page numbers come from the PDF's page labels (`Cover`, `i`…`xx`, then `1`…), the contents from its bookmarks.
+  The debugging book's PDF has no page labels, so `index` reads the printed number from each page's running header
+  and uses the most common offset (there, PDF page = printed page + 23; earlier pages are `front`). Bookmarks split as
+  `1` + `A Brief History…` are joined into `Chapter 1: A Brief History…`.
 - `index` skips a book whose PDF didn't change (size and date in `meta.json`); `--force` redoes it.
 
 **Figures:** pages share one pool of pictures inside the PDF (69 in the Cookbook), so `images` keeps only the ones
