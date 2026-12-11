@@ -527,6 +527,10 @@ def check_python(args: list[str], cwd: Path | None) -> list[str]:
 def check_paths(prog: str, args: list[str], cwd: Path | None) -> list[str]:
     if prog in CREATES or prog in {"git", "west", "uv", "gh", "podman", "esptool"}:
         return []  # these create, download or take container paths: too many false alarms
+    # section.py FILE QUERY: the query ("15/f") is a heading, not a path
+    script = next((i for i, a in enumerate(args) if a.endswith("section.py")), None)
+    if script is not None:
+        args = args[: script + 2]
     out = []
     for a in args:
         if (
