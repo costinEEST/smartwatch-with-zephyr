@@ -368,7 +368,7 @@ Video courses by the same author, Israel Gbati (Packt, 2026). All three use an *
 
 **Debugging and Arm (after the workshop)**
 
-Both books are about **Arm** chips. The watch's ESP32-S3 is an **Xtensa** chip, so the ideas carry over, but the register names, fault handlers and tools don't. Local copies in `backup/` (not committed), searchable by page with `books.py`.
+Both books are about **Arm** chips. The watch's ESP32-S3 is an **Xtensa** chip, so the ideas carry over, but the register names, fault handlers and tools don't. What applies and what doesn't, and how to read a crash on the watch: [setup-log §15 f](.claude/skills/hacktor-watch-mentor/references/setup-log.md). Local copies in `backup/` (not committed), searchable by page with `books.py`.
 
 - *Practical Debugging for Embedded ARM Systems* (Nino Vidović, Packt, Apr 2026, 178 pages): [book page](https://www.packtpub.com/en-us/product/practical-debugging-for-embedded-arm-systems-9781806673100) · [code samples](https://github.com/PacktPublishing/-Practical-Debugging-for-Embedded-ARM-Systems). Debugging Cortex-M microcontrollers with a SEGGER J-Link and the Ozone debugger, on STM32 examples. Short and practical; the closest of the four books to what goes wrong on Saturday.
 

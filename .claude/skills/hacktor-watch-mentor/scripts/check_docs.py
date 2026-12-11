@@ -321,7 +321,11 @@ _WHICH: dict[str, bool] = {}
 
 def exists_on_path(prog: str) -> bool:
     if prog not in _WHICH:
-        code, _ = run(["bash", "-c", f"command -v {shlex.quote(prog)}"])
+        # "${CROSS_COMPILE}addr2line": let bash expand the variable (env.sh is loaded by run)
+        quoted = (
+            f'"{prog}"' if re.fullmatch(r"[\w${}./-]+", prog) else shlex.quote(prog)
+        )
+        code, _ = run(["bash", "-c", f"command -v {quoted}"])
         _WHICH[prog] = code == 0
     return _WHICH[prog]
 

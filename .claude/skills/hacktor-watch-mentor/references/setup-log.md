@@ -659,6 +659,55 @@ grep -E "^CONFIG_" ~/zephyrproject/build-hacktor/zephyr/.config | less   # every
 
 `device list` and `i2c scan` on the watch then show whether the real hardware matches that file.
 
+### f) When it crashes: reading a fatal error (tested in the emulator, 2026-12-11)
+
+The ESP32-S3 has two **Xtensa LX7** cores, not Arm cores. The workshop firmware uses only the first one: the board target
+ends in `/procpu`, and the build has `CONFIG_MP_MAX_NUM_CPUS=1`. When code does something the CPU refuses (writing
+through a NULL pointer, an unaligned access, an illegal instruction), Zephyr prints a fatal error on the serial console.
+It's the watch's equivalent of a JavaScript stack trace, but with addresses instead of file names.
+
+Example, from a 12-line test app (`write_to(NULL)` stores `42` through a NULL pointer) built for the watch's
+board and run in esp-emu:
+
+```text
+about to crash
+ ** FATAL EXCEPTION
+ ** CPU 0 EXCCAUSE 29 (store prohibited)
+ **  PC 0x42000399 VADDR 0
+ **  PS 0x60420
+ **  A0 0x80376304  SP 0x3fc900f0  A2 0x3fc911f8  A3 0x3fc913bc
+ ...
+```
+
+| Line | Meaning |
+|---|---|
+| `EXCCAUSE 29 (store prohibited)` | Why: the CPU's exception cause, in words. Others you may meet: `28 (load prohibited)` = reading through a bad pointer, `9 (load/store alignment)`, `6 (divide by zero)`, `0 (illegal instruction)` |
+| `PC 0x42000399` | Where: the address of the instruction that failed. `0x42…` is code in flash |
+| `VADDR 0` | The memory address the instruction tried to use: `0` = a NULL pointer |
+| `A0`…`A15`, `SP`, `PS` | The CPU registers at that moment. Rarely needed |
+
+Turn `PC` into a file and line with the cross-compiler's `addr2line`, using the `zephyr.elf` **of the build you
+flashed** (another build has other addresses). `-f` adds the function name, `-i` the functions it was inlined into:
+
+```bash
+source ~/zephyrproject/env.sh
+${CROSS_COMPILE}addr2line -e ~/zephyrproject/build-hacktor/zephyr/zephyr.elf -f -p -i 0x42000399
+# test app → write_to at …/src/main.c:5
+#             (inlined by) main at …/src/main.c:11
+```
+
+(Option 2 builds: `-e ~/zephyrproject/build-hacktor-sdk101/zephyr/zephyr.elf`. The address above is from the test app,
+so against `build-hacktor` it would point somewhere unrelated.)
+
+**From the Arm books** (`arm-debugging`, `armv8-reversing`, see §19), what applies here and what doesn't:
+
+| Carries over to the watch | Arm-only, doesn't apply |
+|---|---|
+| Breakpoints, stepping, the call stack, debug symbols in `zephyr.elf` | Cortex-M HardFault and its fault registers (CFSR, HFSR): here it's `EXCCAUSE` + `PC` |
+| `printf` debugging (here `printk`, the console and the shell) | SWD, J-Link, Ozone: the ESP32-S3 debugs over JTAG, built into the same USB-C port |
+| Watchdogs, RTOS pitfalls (stack overflow, priorities), memory bugs | Arm and Thumb instructions: the disassembly here is Xtensa |
+| The ELF format, `readelf`/`objdump`/`addr2line` (use the `xtensa-…-` versions) | ITM/ETM hardware tracing, TrustZone |
+
 ---
 
 ## 16. Compared with the MCU on Eclipse workspace cheat sheet (2026-12-10)

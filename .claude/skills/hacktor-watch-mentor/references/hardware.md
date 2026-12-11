@@ -9,7 +9,7 @@ Sources: the README of https://github.com/hacktorwatch/Hacktor-Watch-2.0 and `So
 
 | Part | Chip | Bus / address | Notes |
 |---|---|---|---|
-| MCU | ESP32-S3 (dual-core Xtensa LX7, 240 MHz, Wi-Fi + BLE) | — | Zephyr board target `esp32s3_devkitc/esp32s3/procpu` |
+| MCU | ESP32-S3 (dual-core Xtensa LX7, 240 MHz, Wi-Fi + BLE) | — | Zephyr board target `esp32s3_devkitc/esp32s3/procpu`: the firmware runs on the first core only (`CONFIG_MP_MAX_NUM_CPUS=1`). Xtensa, not Arm: crashes print `EXCCAUSE` + `PC` (setup-log §15 f) |
 | Display | GC9A01, 1.28" round, 240×240, RGB565 | SPI2 (MIPI-DBI 4-wire), 20 MHz | Rotated 180° in devicetree, `display-inversion` |
 | Touch | CST816T (driver `hynitron,cst8xx`) | I2C1 `0x15` | IRQ GPIO1 (active-low), RST GPIO2 |
 | IMU | LSM6DSL (accelerometer + gyroscope) | I2C1 `0x6a` | INT1 GPIO17, INT2 GPIO14. In the sample it is only a generic `i2c-device` node. |
