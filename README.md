@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] The skill reads only what each question needs (2026-12-12): SKILL.md halved, a section reader and a gotchas file, after the *Jev Engineering for Coding Agents* paper ([setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The four books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Every documented command checked by [check_docs.py](.claude/skills/hacktor-watch-mentor/scripts/check_docs.py) (2026-12-11): it found and fixed a non-existent shell command (`kernel heap`), a missing `cd` in the one-block setup and stale outputs ([setup-log §18](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Option 2 build environment (2026-12-11): the official SDK 1.0.1 in a container, in case the Intel-Mac compiler misbehaves ([setup-log §17](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
@@ -169,6 +170,7 @@ smartwatch-with-zephyr/
 │   │   ├── glossary.md                ← embedded/Zephyr terms explained with JS comparisons
 │   │   ├── hardware.md                ← chips, pins, I2C addresses, design notes
 │   │   ├── arm-vs-xtensa.md           ← cheat sheet: Arm Cortex-M vs the watch's Xtensa LX7 CPU
+│   │   ├── gotchas.md                 ← known traps by situation (building, flashing, shell, emulator…), loaded per section
 │   │   ├── datasheets/                ← LSM6DSL + DRV2605(L) PDFs, README.md with section/page index
 │   │   ├── workshop.md                ← agenda, logistics, the hacktor-workshop repo, MQTT topics
 │   │   ├── setup-log.md               ← every setup command, explained (incl. version switching)
@@ -187,6 +189,7 @@ smartwatch-with-zephyr/
 │       ├── container_build.py         ← option 2: west build in the SDK 1.0.1 container (Podman)
 │       ├── check_docs.py              ← checks every documented command (static, outputs, fresh install, emulator)
 │       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
+│       ├── section.py                 ← print one section of a long Markdown file (or list sections with word counts)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md
 ├── vendor/      (gitignored)          ← clone of Hacktor-Watch-2.0 (hardware + bring-up Zephyr sample)
 └── backup/      (gitignored)          ← personal files: four book PDFs (see Resources), README.old.md
@@ -374,6 +377,9 @@ Video courses by the same author, Israel Gbati (Packt, 2026). All three use an *
 | [Wearable Innovations: Engineering Smartwatches from Scratch](https://www.packtpub.com/en-us/product/wearable-innovations-engineering-smartwatches-from-scratch-9781808493072) | 17 h 4 min | Health-tracking basics (PPG, heart rate, SpO2). UART, timebase, ADC, SPI and I2C drivers. A MAX30102 pulse-oximeter driver and its heart-rate and SpO2 algorithms. RTC clock and alarms. Shows the readings live on a GC9A01 round display. | **Closest match.** Same round display (GC9A01, step 2) and the same "clock + sensor + screen" project. Its I2C register and burst reads mirror step 7. The watch has no pulse sensor. |
 | [Advanced Data Structures and Peripheral Integration for Microcontrollers](https://www.packtpub.com/en-us/product/advanced-data-structures-and-peripheral-integration-for-microcontrollers-9781808493690) | 9 h 45 min | Memory (SRAM, Flash, endianness), static vs `malloc` allocation, bit packing, linked lists, memory pools, linear, circular and priority queues, all wired to UART, ADC, DMA and RTC. | Explains what Zephyr gives you ready-made: `k_msgq`, `k_fifo`, `k_mem_slab`, ring buffers. Useful context for the RAM budget (dram0 at 83%). |
 | [AI-Assisted Embedded Driver Engineering](https://www.packtpub.com/en-us/product/ai-assisted-embedded-driver-engineering-9781808499074) | 7 h 16 min | Spec-first driver work with an AI assistant in VS Code: reference GPIO and UART drivers, aligning the AI to project standards, small reviewable patches, then timer/PWM, ADC and EXTI drivers with test harnesses and logs. | Same idea as this repo's mentor skill: give the AI the project's rules, ask for small diffs, verify on the target. |
+
+**AI agents**
+- *Jev Engineering for Coding Agents* ([PDF](https://jevforagents.com/media/Jev-Engineering-for-Coding-Agents.pdf), Sep 2026, 12 pages): an independent summary of Diogo Almeida's (TypeSafe) design notes. Reading and searching take about two thirds of a coding agent's tokens; the fix is to assemble context per question instead of letting it pile up. What this repo's skill took from it: [setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 
 **Debugging and Arm (after the workshop)**
 

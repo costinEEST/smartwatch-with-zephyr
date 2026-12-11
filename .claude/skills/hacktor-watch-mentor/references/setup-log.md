@@ -38,6 +38,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
+| **section.py** | Prints one section of a long Markdown file, or lists sections with word counts | skill's `scripts/` | `python3 -I scripts/section.py references/setup-log.md 15/f` | see §20 |
 | **books.py** | Searches the four PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
 
@@ -1080,3 +1081,47 @@ If the newest log's time keeps changing, it's working.
 **Copyright:** these are bought books. The AI summarises and cites the page (`p.140 (PDF 161)`); it doesn't paste long
 passages or whole listings into answers or into this repo. The book's own code samples are public on GitHub
 (links in the README's Resources).
+
+---
+
+## 20. Keeping the AI's context small: what we took from the Jev paper (2026-12-12)
+
+*Jev Engineering for Coding Agents* ([PDF](https://jevforagents.com/media/Jev-Engineering-for-Coding-Agents.pdf),
+Sep 2026, 12 pages) is an independent summary of design notes by Diogo Almeida (TypeSafe) about how coding agents
+spend tokens. Its estimate for a typical session: reading files about 35%, searching about 14%, command output about
+15%, writing code only 4–10%. Its fix: don't let context pile up; assemble it on purpose for each question.
+
+Most of the paper is about building the agent itself (deciding per turn whether to reuse the model's cache, a router
+that picks tools for the model, scoring every chunk of context). A skill can't change those. What a skill *can*
+change is what it tells the agent to read, when, and how much. So:
+
+| Paper's idea | What the skill does now |
+|---|---|
+| Reading and searching dominate the budget | SKILL.md has an "Assemble context per question" section: start from the question, read one section, search code then read a range, filter command output |
+| Query-aware compression beats one summary for all (the "visibility ladder") | `scripts/section.py` prints one section of a long file. setup-log.md is 9,714 words; §15 f alone is 443 |
+| Tools disclosed in tiers: a cheap map first, detail on demand | SKILL.md went from 2,475 to ~1,360 words. Its long sections became one row each in a "Load when" table naming the exact section to read |
+| Conditional instructions, a footguns file per area, reloaded when the condition holds | `references/gotchas.md`, one section per situation (building, flashing, shell, emulator, option 2, crashes, books, docs). The skill says to load a section before working in that area and to reload it when switching, rather than trusting an earlier read |
+| Routing to a cheaper model costs more when it reloads the whole context | Subagents only for self-contained read-only lookups, with a short purpose-written brief and a short answer back |
+| Programmable permissions: allow / ask / deny | A "Commands: run, ask, never" table, e.g. `read-flash` runs, `west flash` asks, `erase-flash` before the factory backup never |
+| Routing by data sensitivity | The books in `backup/` must never be sent to an outside service (also in gotchas → books) |
+
+Not applied: the per-turn cache decision, a tool router, background agents sharing one retrieval pass, and model
+routing. Those belong to the agent program (Claude Code, Codex), not to a skill.
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/section.py references/setup-log.md          # list sections: line, words, heading
+python3 -I scripts/section.py references/setup-log.md 15/f     # one sub-section
+python3 -I scripts/section.py references/gotchas.md flashing   # the traps for one situation
+```
+
+A query matches a heading that starts with it (then a space, `.` or `)`), else one that contains it; `A/B` looks for
+B inside A. If several headings match, it lists them and exits with code 1. Headings inside code blocks are ignored.
+
+What a typical question costs to load (words; a token is roughly 0.75 words). "Before" assumes the agent read the
+whole setup log, since SKILL.md pointed to "§15" with no way to read just that part:
+
+| Question | Before | After |
+|---|---|---|
+| "How do I read this crash?" | SKILL.md 2,475 + setup-log.md 9,714 = 12,189 | SKILL.md ~1,360 + §15 f 443 = ~1,800 |
+| "Flashing fails" | SKILL.md 2,475 + setup-log.md 9,714 = 12,189 | SKILL.md ~1,360 + gotchas → flashing 159 + hardware.md 809 = ~2,330 |
