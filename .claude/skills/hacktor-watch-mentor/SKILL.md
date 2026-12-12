@@ -52,6 +52,8 @@ one section at a time. All paths are relative to this skill folder; run the scri
   flash `west flash -d build-hacktor --esp-device /dev/cu.usbmodemXXXX`,
   console `python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200`.
 - The venv has no pip: `uv pip install`. RAM is 83% full (dram0): warn before big static buffers.
+- Saved logs (via `scripts/logrun.py`, setup-log `22`): `~/zephyrproject/logs/latest_console.log`, `latest_build.log`,
+  … When the learner mentions an earlier run, read from its first error with `grep -n -m1 -B5 -A20`, not the whole file.
 
 ## Load when
 

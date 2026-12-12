@@ -25,6 +25,7 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - No `/dev/cu.usbmodem*` at all = a charge-only cable. Flashing fails or the port never appears = hold BOOT, press and release RESET, release BOOT, flash again (hardware.md → USB).
 - Each reset makes the port disappear and come back: an open console loses the connection, so reopen it (hardware.md → USB).
 - Open the console with `--dtr 0 --rts 0`, or connecting restarts the watch (§15 c).
+- To keep what the console, a build or a flash printed, run it through `scripts/logrun.py LABEL -- COMMAND`: it saves to `~/zephyrproject/logs/` and `latest_LABEL.log` points to the newest. Read a saved log from its first error, not whole (§22).
 - `local.conf` (watch id, Wi-Fi, MQTT broker) doesn't exist until Saturday. Without it the firmware builds in offline mode with the radio off (§10).
 
 ## The Zephyr shell
@@ -36,6 +37,7 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 
 ## Emulator
 
+- `emu.py --log` also saves the output (§22).
 - `scripts/emu.py` runs a build in esp-emu inside the Podman VM, which **doesn't start on its own**: `podman machine start`, and `podman machine stop` when done (§12, §13).
 - **Use it for:** boot problems, shell commands (TODO 1.1 `hello`), console output, I2C register logic against a fake chip (`--fake-imu STEPS` = fake LSM6DSL with `WHO_AM_I 0x6A`), Wi-Fi and MQTT logic (§12).
 - **It can't show** the screen, touch, haptics or battery: no emulated GC9A01, CST816, DRV2605 or MAX17048, and their init logs `-14`. For steps 2–6, 8, 9 and 11 it only proves the code builds and boots (§12).

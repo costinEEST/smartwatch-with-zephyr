@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] Console, build, flash and emulator output saved to dated log files named by workshop step: [logrun.py](.claude/skills/hacktor-watch-mentor/scripts/logrun.py), `emu.py --log` ([setup-log §22](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Skill audited (2026-12-12) after Addy Osmani's *Audit Your Agent Files*: generic advice and repeated facts removed, must-hold rules enforced as permissions, repo rules moved to AGENTS.md ([setup-log §21](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The skill reads only what each question needs (2026-12-12): SKILL.md halved, a section reader and a gotchas file, after the *Jev Engineering for Coding Agents* paper ([setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The four books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
@@ -193,6 +194,7 @@ smartwatch-with-zephyr/
 │       ├── container_build.py         ← option 2: west build in the SDK 1.0.1 container (Podman)
 │       ├── check_docs.py              ← checks every documented command (static, outputs, fresh install, emulator)
 │       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
+│       ├── logrun.py                  ← run the console, a build or a flash and save its output to ~/zephyrproject/logs/
 │       ├── section.py                 ← print one section of a long Markdown file (or list sections with word counts)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md
 ├── vendor/      (gitignored)          ← clone of Hacktor-Watch-2.0 (hardware + bring-up Zephyr sample)

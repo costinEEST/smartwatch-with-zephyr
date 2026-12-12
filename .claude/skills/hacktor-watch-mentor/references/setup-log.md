@@ -38,6 +38,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
+| **logrun.py** | Runs a command (console, build, flash) and also saves its output to a file named by date, workshop step and label, like piping to `tee` but works with the interactive console | skill's `scripts/`; logs in `~/zephyrproject/logs/` | `python3 -I scripts/logrun.py console -- python -m serial.tools.miniterm …` | see §22 |
 | **section.py** | Prints one section of a long Markdown file, or lists sections with word counts | skill's `scripts/` | `python3 -I scripts/section.py references/setup-log.md 15/f` | see §20 |
 | **books.py** | Searches the four PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
 | **esp-emu** (emulator) | Runs the firmware with no watch, like a device emulator | `~/zephyr-toolchains/esp-emu-…/`, inside the Podman VM | `python3 -I scripts/emu.py [--fake-imu 42]` (from the skill folder) | see §12 |
@@ -1162,3 +1163,56 @@ Left for later:
   and without the skill and compare the answers.
 - **Your own setup**, outside this repo: run `/doctor` inside a `claude` session (not `claude doctor` in the shell,
   which only checks the install). It reviews unused skills, MCP servers and an over-long CLAUDE.md.
+
+---
+
+## 22. Saving logs to files: `scripts/logrun.py` (2026-12-12)
+
+The serial console, `west build`, `west flash` and the emulator only print to the terminal: once it scrolls or closes,
+the output is gone, and miniterm has no option to write a file. `scripts/logrun.py` runs any command and also saves
+what it prints to `~/zephyrproject/logs/`, with a name that says when, at which workshop step, and what:
+
+```text
+2026-12-12_143210_step-07-dirty_console.log     date_time_STEP_LABEL.log
+latest_console.log -> (the newest console log)  one per label
+```
+
+Two runs with the same label in the same second get `…_console.log` and `…_console-2.log`: a log is never
+overwritten, and `latest_LABEL.log` is replaced in one step, so it never points nowhere.
+
+STEP is the git tag checked out in `~/zephyrproject/hacktor-workshop` (`step-07`, `solution`), plus `-dirty` when you
+have uncommitted changes; the full `git describe` (with the commit) is in the file's header, with the command, the
+folder, the start time and, at the end, the exit code.
+
+In a terminal it runs the command under macOS's `script`, which records a terminal session, so the console stays
+interactive (typing shell commands on the watch works, `Ctrl+]` still exits). Without a terminal, like an AI agent's
+shell, it copies the output line by line instead. When the command ends it removes colour codes and carriage returns
+from the file (`--raw` keeps them). Its exit code is the command's. If whatever reads its output stops early
+(`… | head`), it keeps saving the rest to the log.
+
+From `~/zephyrproject`, after `source env.sh`:
+
+```bash
+cd ~/zephyrproject
+L=~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor/scripts/logrun.py
+python3 -I $L console -- python -m serial.tools.miniterm --dtr 0 --rts 0 /dev/cu.usbmodemXXXX 115200
+python3 -I $L build -- west build -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop
+python3 -I $L flash -- west flash -d build-hacktor --esp-device /dev/cu.usbmodemXXXX
+```
+
+The emulator has it built in: `emu.py --log` saves as label `emu`, `--log NAME` as label NAME:
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/emu.py --log --fake-imu 42 --seconds 75 -- --inject-on 'radio stays off' --inject 'app\r'
+```
+
+Tested: that emulator run saved a 77-line log ending in `steps:   42` and `exit code 255` (255 = `--seconds` stopped it,
+§12), with no colour codes left. Reading a saved log, don't open the whole file; start from the first problem:
+
+```bash
+grep -n -m1 -B5 -A20 -E "FATAL EXCEPTION|error|failed" ~/zephyrproject/logs/latest_console.log
+```
+
+Other options: `--dir` for another folder, `--repo` for another checkout to take the step from. The logs folder is
+outside this repo, so nothing gets committed by accident.
