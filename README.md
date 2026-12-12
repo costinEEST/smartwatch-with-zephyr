@@ -202,6 +202,7 @@ smartwatch-with-zephyr/
 │       ├── check_docs.py              ← checks every documented command (static, outputs, fresh install, emulator)
 │       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
 │       ├── step.py                    ← one folder per workshop step in hacktor-workshop/steps/ (your own repo), with logs per step
+│       ├── shell_send.py              ← type commands into the watch's shell without a terminal (scripted, logged checks)
 │       ├── logrun.py                  ← run the console, a build or a flash and save its output to ~/zephyrproject/logs/
 │       ├── section.py                 ← print one section of a long Markdown file (or list sections with word counts)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md

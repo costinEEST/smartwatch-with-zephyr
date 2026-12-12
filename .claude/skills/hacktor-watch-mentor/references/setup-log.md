@@ -39,6 +39,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
 | **step.py** | Each workshop step in its own folder `hacktor-workshop/steps/step-NN`, a git repo of its own you can publish; build, flash and console with logs per step | skill's `scripts/` | `python3 -I scripts/step.py start 1`, `build 1 -p` | `python3 -I scripts/step.py status` (§23) |
+| **shell_send.py** | Types commands into the watch's shell and prints the replies, without a terminal (for scripted, logged checks) | skill's `scripts/` | `python scripts/shell_send.py PORT hello` (venv `python`) | §24 step 1 |
 | **logrun.py** | Runs a command (console, build, flash) and also saves its output to a file named by date, workshop step and label, like piping to `tee` but works with the interactive console | skill's `scripts/`; logs in `~/zephyrproject/logs/` | `python3 -I scripts/logrun.py console -- python -m serial.tools.miniterm …` | see §22 |
 | **section.py** | Prints one section of a long Markdown file, or lists sections with word counts | skill's `scripts/` | `python3 -I scripts/section.py references/setup-log.md 15/f` | see §20 |
 | **books.py** | Searches the four PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
@@ -1436,10 +1437,18 @@ Hard resetting via RTS pin...
 Only the first 144 KB were erased and written; the rest of the 8 MB still holds old factory data, which this firmware
 never reads.
 
-**5. Check the console.** miniterm needs a terminal, so for the record a short pyserial script (port opened with DTR
-and RTS off) sent the commands and printed the replies, through `logrun.py` into `step-01/logs/`. By hand, the same is
-`python3 -I scripts/step.py console 1 /dev/cu.usbmodem14201`, then type the commands. The output, colour codes
-removed (log `step-01/logs-shared/2026-12-12_113027_step-01_console.log`):
+**5. Check the console.** miniterm needs a terminal, so for the record `scripts/shell_send.py` (added for this; it
+opens the port with DTR and RTS off, types each command and prints the replies) ran through `logrun.py`, saving into
+`step-01/logs/` (`""` = press Enter):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/logrun.py --dir ~/zephyrproject/hacktor-workshop/steps/step-01/logs --step step-01 console -- python scripts/shell_send.py /dev/cu.usbmodem14201 "" "kernel uptime" "kernel thread list" "device list" "hello"
+```
+
+By hand, the same is `python3 -I scripts/step.py console 1 /dev/cu.usbmodem14201`, then type the commands. The
+output, colour codes removed (log `step-01/logs-shared/2026-12-12_113027_step-01_console.log`):
 
 ```text
 ESP-ROM:esp32s3-20210327
@@ -1487,3 +1496,72 @@ hello: command not found
 
 The flash and console logs went into the steps repo as redacted copies (`share-logs` replaced the MAC in the flash
 log), commit "Step 1: flashed the unchanged firmware, console check".
+
+**6. TODO 1.1: the `hello` command.** In `steps/step-01/src/main.c` the TODO comment became:
+
+```c
+/* TODO 1.1 (done): a shell command "hello" that greets with the owner's name. */
+static int cmd_hello(const struct shell *sh, size_t argc, char **argv)
+{
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+
+	shell_print(sh, "Hello from %s's watch!", CONFIG_HACKTOR_OWNER);
+	return 0;
+}
+SHELL_CMD_REGISTER(hello, NULL, "Say hello", cmd_hello);
+```
+
+- `cmd_hello` gets the shell it was typed in (`sh`) and the words typed, like `main(argc, argv)`. `ARG_UNUSED`
+  tells the compiler the arguments are ignored on purpose (no warning).
+- `shell_print` is `printf` into that shell; `CONFIG_HACKTOR_OWNER` is a C string made from `Kconfig` + `local.conf`.
+- `SHELL_CMD_REGISTER` puts the command into a table at build time: nothing to call at startup. It has to come after
+  the function, since C needs a name declared before it's used. This is the same shape as the official solution in
+  tag `step-02`, so `start 2` will find nothing to fight over.
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 1                           # no -p: only main.c recompiles
+python3 -I scripts/step.py flash 1 /dev/cu.usbmodem14201
+```
+
+Build: exit 0, no warnings, FLASH 143,532 B (60 bytes more than before). Flash: "Wrote 143532 bytes … Hash of data
+verified". Then on the console:
+
+```bash
+python3 -I scripts/logrun.py --dir ~/zephyrproject/hacktor-workshop/steps/step-01/logs --step step-01-dirty console -- python scripts/shell_send.py /dev/cu.usbmodem14201 "" "hello" "help"
+```
+
+```text
+Hacktor Watch, step 1. Owner: hacker
+hacktor:~$ hello
+Hello from hacker's watch!
+hacktor:~$ help
+Available commands:
+  clear    : Clear screen.
+  date     : Date commands
+  device   : Device commands
+  devmem   : Read/write physical memory
+  hello    : Say hello
+  help     : Prints the help message.
+  history  : Command history.
+  kernel   : Kernel commands
+  rem      : Ignore lines beginning with 'rem '
+  resize   : Console gets terminal screen size or assumes default in case the
+  retval   : Print return value of most recent command
+  shell    : Useful, not Unix-like shell commands.
+```
+
+**Done** (the guide's check: `hello` answers with the owner's name). The name is `hacker` until `local.conf` sets
+`CONFIG_HACKTOR_OWNER`. Bonus not done yet: `hello Dan` with `SHELL_CMD_ARG_REGISTER`.
+
+**7. Keep it.** Redacted copies of the new logs, then a commit in the steps repo:
+
+```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py share-logs 1
+cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1 done: hello command (TODO 1.1)"
+```
+
+The steps repo's history so far: "Step 1: official start (tag step-01), first build" → "Step 1: flashed the unchanged
+firmware, console check" → "Step 1 done: hello command (TODO 1.1)". It has no GitHub remote yet (§23, Publishing).
