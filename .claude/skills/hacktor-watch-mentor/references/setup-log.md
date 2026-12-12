@@ -1868,3 +1868,228 @@ Build exit 0, no warnings. 6900 bytes more: the 24 px font replaces the 20 px on
 
 Flash: "Wrote 506148 bytes at 0x00000000 in 2.9 seconds … Hash of data verified". The screenshot: same layout, the
 subtitle clearly larger and still well inside the circle.
+
+### Step 3: Touch
+
+**1. Start the step** from my step 2:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 3
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-03 from your step-02
+official changes step-02 -> step-03: 3 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: src/display.c, src/main.c
+TODOs of step 3:
+src/main.c:25:	 * TODO 3.1: make the dot follow the finger.
+src/main.c:61:	 * TODO 3.2: ask LVGL to call touch_cb when `screen` is touched:
+Build: step.py build 3 -p   (first build of a step: -p)
+```
+
+"Their version won" costs nothing in `display.c` (TODOs 2.1 and 2.2 are the same code as mine, only the comments
+differ), but in `main.c` it replaced my step 2 bonus: the greeting is the organisers' again, white "Hello,\nCosti!"
+in 20 px on two lines, without my second label. The bonus stays in `step-02/`. The orange dot of this step is the same
+orange as my bonus greeting, so their white text is the clearer background for it anyway.
+
+What step 3 adds (diff against my step 2):
+
+- `app.overlay`: the I2C1 bus (SDA GPIO 8, SCL GPIO 9, pull-ups) and the CST816 touch controller at address 0x15,
+  with `zephyr,deferred-init` (it sits on the 3V3_2 rail, off at boot), and `zephyr,touch = &touch_panel` in
+  `chosen`, which tells LVGL which input device is the pointer.
+- `prj.conf`: `CONFIG_I2C`, `CONFIG_I2C_SHELL`, `CONFIG_INPUT`, and an input thread at priority 2, above the UI
+  thread (5), so touches don't queue behind a redraw.
+- `src/display.c`: `device_init(touch)` right after the panel, once the rail is up.
+- `src/main.c`: a hidden 24 px orange dot and an empty `touch_cb()`.
+
+`local.conf` came over with only the owner name: no warning.
+
+**2. TODO 3.1** (`src/main.c`, `touch_cb()`): LVGL calls it with an event; the code says which one.
+
+```c
+static void touch_cb(lv_event_t *event)
+{
+	/* TODO 3.1 (done): the dot follows the finger and hides when it leaves. */
+	if (lv_event_get_code(event) == LV_EVENT_RELEASED) {
+		lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
+		return;
+	}
+
+	lv_point_t point;
+
+	lv_indev_get_point(lv_indev_active(), &point);
+	/* lv_obj_set_pos() places the top-left corner: shift by half the dot. */
+	lv_obj_set_pos(dot, point.x - DOT_SIZE / 2, point.y - DOT_SIZE / 2);
+	lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
+	printk("touch %d,%d\n", (int)point.x, (int)point.y);
+}
+```
+
+In browser terms it's one handler for `pointerdown`, `pointermove` and `pointerup`, switching on `event.type`.
+`lv_indev_get_point()` is `event.clientX/clientY`, except that C can't return two values, so it fills a struct I pass
+by address (`&point`). `LV_OBJ_FLAG_HIDDEN` is `hidden`/`display: none`, and `lv_obj_set_pos()` is `left`/`top`
+of an absolutely positioned element. The `printk()` line is the "console prints the coordinates" part of the guide.
+
+**3. TODO 3.2** (`src/main.c`, `create_hello_screen()`): register the callback on the screen.
+
+```c
+	/* TODO 3.2 (done): call touch_cb for finger down, moving and up. */
+	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_PRESSED, NULL);
+	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_PRESSING, NULL);
+	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_RELEASED, NULL);
+```
+
+`screen.addEventListener(type, touchCb)` three times. The last argument, `NULL`, is user data handed back to the
+callback (`lv_event_get_user_data()`), like a closure's captured variable; nothing needed here. The dot itself has
+`LV_OBJ_FLAG_CLICKABLE` removed in the organisers' code, so presses under it still reach the screen, like
+`pointer-events: none`.
+
+**4. Build** (first build of the step: `-p`) **and flash:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 3 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 3 /dev/cu.usbmodem14201
+```
+
+Exit 0, no compiler warnings, so no more "`touch_cb` defined but not used". The only warning is CMake's "Multiple
+sysroot candidates found", which every pristine build prints (step 2's too); harmless. I2C, the input subsystem and
+the touch driver add 14 KB of RAM over step 2 (`dram0_0_seg` 152496 → 166800 B):
+
+```text
+           FLASH:      455840 B    8388352 B      5.43%
+     dram0_0_seg:      166800 B     399108 B     41.79%
+```
+
+Flash: "Wrote 455840 bytes at 0x00000000 in 2.4 seconds … Hash of data verified". Smaller than my step 2 bonus
+(506148 B), because the 24 and 32 px fonts aren't used any more.
+
+**5. Check it on the watch.** The console, while I touch and drag:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-03
+python3 -I scripts/logrun.py --dir $D/logs --step step-03-dirty console -- python scripts/shell_send.py /dev/cu.usbmodem14201 "device list"
+python3 -I scripts/logrun.py --dir $D/logs --step step-03-dirty console -- python scripts/shell_send.py --wait 45 /dev/cu.usbmodem14201 ""
+```
+
+`device list` has three new devices, all READY: the I2C bus, the touch controller and LVGL's pointer:
+
+```text
+- i2c@60027000 (READY)
+- cst816@15 (READY)
+- pointer_chosen_zephyr_touch (READY)
+```
+
+and a drag across the lower half prints a smooth line of points:
+
+```text
+hacktor:~$ touch 117,205
+hacktor:~$ touch 122,205
+hacktor:~$ touch 128,204
+```
+
+The second run (`--wait 45` with an empty command: just listen) recorded 2745 points while I slid to each edge. The
+extremes: left `1,104`, right `239,147`, top `153,13`, bottom `134,233`. So x runs 0-239 left to right and y top to
+bottom: the display is mounted upside down (`orientation = "180"`) and LVGL turned the touch coordinates with it, as
+the guide says. The screen is round, so its corners are outside the glass: the edges are where the values reach
+0 and 239 (the top stops at 13, where the bezel starts). A first 40 s recording caught nothing: I wasn't touching yet.
+
+The dot is under my finger and disappears when I lift it. **Done.** Bonus not done (count taps, or a dot whose colour
+depends on the half of the screen it's in).
+
+**6. Bonus: count the taps, and a dot that changes colour by half.** The guide offers either; I did both, in
+`src/main.c`. State at the top of the file, next to `dot`:
+
+```c
+/* Bonus: the dot is orange on the left half, light blue on the right half. */
+#define DOT_COLOR_LEFT  0xFF9800
+#define DOT_COLOR_RIGHT 0x5AC8FA
+
+static lv_obj_t *dot;
+/* Bonus: how many times a finger came down on the screen, and where it is shown. */
+static lv_obj_t *taps_label;
+static unsigned int taps;
+```
+
+In `touch_cb()`, the event code read once, then two additions:
+
+```c
+	lv_event_code_t code = lv_event_get_code(event);
+	...
+	/* Bonus: a new finger-down is a tap. */
+	if (code == LV_EVENT_PRESSED) {
+		taps++;
+		lv_label_set_text_fmt(taps_label, "Taps: %u", taps);
+		printk("tap %u\n", taps);
+	}
+	...
+	/* Bonus: the colour depends on the half of the screen the finger is in. */
+	bool left = point.x < lv_obj_get_width(lv_screen_active()) / 2;
+
+	lv_obj_set_style_bg_color(dot, lv_color_hex(left ? DOT_COLOR_LEFT : DOT_COLOR_RIGHT), 0);
+```
+
+and in `create_hello_screen()`, the counter's label:
+
+```c
+	/* Bonus: the tap counter, 24 px (readable at a glance), near the bottom edge. */
+	taps_label = lv_label_create(screen);
+	lv_label_set_text(taps_label, "Taps: 0");
+	lv_obj_set_style_text_font(taps_label, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(taps_label, lv_color_white(), 0);
+	lv_obj_align(taps_label, LV_ALIGN_BOTTOM_MID, 0, -40);
+```
+
+In JS terms: `static` variables at file level are module-level `let`s, private to this file, which keep their value
+between calls of the handler. `LV_EVENT_PRESSED` comes once per finger-down (`pointerdown`), `LV_EVENT_PRESSING`
+many times while it moves, so the count goes in the first. `lv_label_set_text_fmt()` is
+``label.textContent = `Taps: ${taps}` `` (`%u` = unsigned integer). The label doesn't need a redraw call: LVGL marks
+it dirty and redraws it on its next pass, like the browser after a DOM change. Measuring the screen
+(`lv_obj_get_width()`) instead of writing 120 is `el.clientWidth / 2` instead of a magic number.
+
+Choices, carried over from step 2's readability check (points 10-11): the counter is 24 px, white on black (21 : 1),
+and 40 px up from the bottom, where the round screen is still wide enough. The two dot colours are the same pair as
+there: orange 9.7 : 1 and light blue 11.1 : 1 on black, and distinguishable with red-green colour blindness. The
+half of the screen is also told by position, so colour isn't the only cue.
+
+Build (no `-p`), flash:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 3 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 3 /dev/cu.usbmodem14201
+```
+
+Exit 0, no warnings. 28728 bytes more flash, for the 24 px font; RAM the same (the counter is 4 bytes):
+
+```text
+           FLASH:      484568 B    8388352 B      5.78%
+     dram0_0_seg:      166808 B     399108 B     41.80%
+```
+
+Flash: "Wrote 484568 bytes at 0x00000000 in 2.7 seconds … Hash of data verified".
+
+**The catch: opening the console restarts the watch.** My first screenshots showed "Taps: 0" after I had tapped. The
+code was right: a 90 s console recording (with a small listener of mine) printed `tap 1` to `tap 19` in order, one
+per finger-down, among 219 `touch x,y` lines. But every recording started with `*** Booting Zephyr OS ***`: opening
+the USB serial port restarts the watch on the Mac, even with DTR and RTS held low, and a restart sets `taps` back to 0.
+The organisers' `tools/screenshot.py` says so in its docstring, and has `@sleep` for exactly this: connect (and
+restart), wait, then shoot. So: start it, wait for the boot, tap 5 times, and it takes the picture 50 s later:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-03
+python3 -I scripts/logrun.py --dir $D/logs --step step-03-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @sleep 50 @shot $D/screenshots/step03_bonus.png
+```
+
+The screenshot (`steps/step-03/screenshots/step03_bonus.png` in the steps repo): "Hello, Costi!" in white on two
+lines, and "Taps: 5" below it. The dot isn't in it (no finger on the screen at that moment); I checked the colours on
+the watch: orange on the left half, light blue on the right. **Bonus done.** Lesson for later steps: anything kept
+only in RAM is gone after every console connection, so check it with `@sleep` in the same session, or on the watch.
