@@ -2299,3 +2299,245 @@ byte as without the bonus, probably alignment padding; the screenshot shows the 
 
 The screenshot (`steps/step-04/screenshots/step04_bonus.png` in the steps repo): twelve orange radial lines at the
 hours, white minute dots between them, 12, 3, 6, 9 in white, and "Costi" in light blue under the 12. **Bonus done.**
+
+### Step 5: The hands
+
+**1. Start the step** from my step 4:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 5
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-05 from your step-04
+official changes step-04 -> step-05: 5 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: src/watchface.c
+TODOs of step 5:
+src/watchface.c:294:	 * TODO 5.1: turn the time into three angles.
+src/watchface.c:334:	 * TODO 5.3: show the date, for example "Sat 12 Dec".
+src/watchface.c:375:	 * TODO 5.2: the hands are drawn once and then stand still. Make LVGL
+Build: step.py build 5 -p   (first build of a step: -p)
+```
+
+**"Their version won" left a broken `watchface.c` this time.** Their version won only in the hunks where we both
+changed lines. My step 4 bonus also added lines nobody else touched, and those stayed: `create_radial_line()` and
+the label with my name under the 12. But the constants they use (`COLOR_HOUR`, `COLOR_NAME`, `HOUR_LINE_*`,
+`NAME_OFFSET_Y`) were in a hunk where theirs won, so they were gone: the file wouldn't have compiled. And even fixed,
+it wouldn't fit step 5: the name at 52 px above the centre would overlap the new date label (46 px above), and the
+hour markers take the size of the dot they land on, so they need the big hour dots my bonus replaced with lines.
+
+So I put back the organisers' step 5 file and checked that all of `src/` now matches the tag:
+
+```bash
+cd ~/zephyrproject/hacktor-workshop
+git show step-05:src/watchface.c > steps/step-05/src/watchface.c
+for f in main.c clock.c clock.h display.c watchface.c; do git show step-05:src/$f | diff -q - steps/step-05/src/$f > /dev/null && echo "$f = official"; done
+```
+
+```text
+main.c = official
+clock.c = official
+clock.h = official
+display.c = official
+watchface.c = official
+```
+
+The TODO line numbers move to 264, 304 and 345. My step 4 bonus stays in `step-04/`. Lesson: when a bonus adds new
+code to a file the next step also changes, check the merged file before building. (A `step.py` improvement could
+warn about this; not done.)
+
+What step 5 adds:
+
+- `src/clock.c` and `clock.h`: the time as "a known moment + `k_uptime_get()` since then". The known moment is the
+  build time (`__DATE__` and `__TIME__`); step 10 replaces it with the network time.
+- `CMakeLists.txt`: compiles `clock.c` and touches it on every build, so the build time is always fresh.
+- `src/watchface.c`: the three hands as pictures LVGL rotates around the centre, red markers that travel along the
+  dots, the date label, and two empty timer callbacks.
+
+The three TODOs, all in `watchface.c`:
+
+- **5.1, `update_hands()`:** milliseconds since midnight → three angles in tenths of a degree (3600 = a full turn).
+  Seconds: `(ms % 60000) * 3 / 50`; minutes and hours the same way, with fractions simplified so nothing overflows
+  32 bits.
+- **5.2, `watchface_create()`:** two LVGL timers, like `setInterval`: the hands every 33 ms, the date every second.
+- **5.3, `update_date()`:** write "Sat 12 Dec" into the date label.
+
+**2. TODO 5.1** (`src/watchface.c`, `update_hands()`): milliseconds since midnight → three angles.
+
+```c
+	/*
+	 * TODO 5.1 (done): three angles in tenths of a degree (3600 = a full turn).
+	 * Each is "how far into the hand's turn" times 3600 / (length of the turn),
+	 * with the fraction simplified so the product stays far below 2^32:
+	 *   second: 3600 / 60000    = 3 / 50   (largest product 59999 * 3)
+	 *   minute: 3600 / 3600000  = 1 / 1000
+	 *   hour:   3600 / 43200000 = 1 / 12000
+	 */
+	const int32_t second_angle = (int32_t)((ms % 60000U) * 3U / 50U);
+	const int32_t minute_angle = (int32_t)((ms % 3600000U) / 1000U);
+	const int32_t hour_angle = (int32_t)((ms % 43200000U) / 12000U);
+```
+
+This is where C differs most from JS. In JS every number is a 64-bit float, so `ms * 3600 / 60000` just works up to
+2^53. In C, `uint32_t` stops at 4294967295 and then **wraps around silently**, with no error: `86399999 * 3600` is
+about 3.1 × 10^11, 73 times too big, and the hand would jump to a nonsense angle. Two defences: reduce first
+(`ms % 60000` is at most 59999), and simplify the fraction (× 3 / 50 instead of × 3600 / 60000), so the largest
+intermediate is 179997. The minute and hour fractions simplify to plain divisions. The `U` suffixes keep the maths
+unsigned like `ms`; the `(int32_t)` casts say out loud that the result fits the signed type LVGL wants. Integer
+division also rounds down, so the minute hand moves in 0.1° steps every second, the hour hand every 12 seconds.
+
+**3. TODO 5.2** (`src/watchface.c`, `watchface_create()`): keep time passing.
+
+```c
+	/* TODO 5.2 (done): keep time passing, like two setInterval() calls. */
+	lv_timer_create(hands_timer_cb, HANDS_PERIOD_MS, NULL);
+	lv_timer_create(info_timer_cb, INFO_PERIOD_MS, NULL);
+```
+
+`setInterval(handsTimerCb, 33)` and `setInterval(infoTimerCb, 1000)`. Like in the browser, the callbacks run on one
+thread, LVGL's UI thread, so they may touch LVGL objects without locks; and like `setInterval`, the period is a
+target, not a promise: a slow redraw delays the next call. The hands every 33 ms is about 30 updates per second.
+
+**4. TODO 5.3** (`src/watchface.c`, `update_date()`):
+
+```c
+	/* TODO 5.3 (done): the date, e.g. "Sat 12 Dec". month is 1..12, the array 0..11. */
+	lv_label_set_text_fmt(date_label, "%s %d %s", weekday_names[now.wday], now.day,
+			      month_names[now.month - 1]);
+```
+
+`` `${weekdayNames[now.wday]} ${now.day} ${monthNames[now.month - 1]}` ``. The `- 1` matters more in C: a month of
+12 without it would read past the end of the array, and C doesn't check (JS would give `undefined`; C gives whatever
+bytes come next, or a crash). `update_date()` returns early while the day hasn't changed, so the label is set once a
+day, not every second.
+
+**5. Build** (first of the step: `-p`), **flash, two screenshots 5 s apart:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 5 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 5 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-05
+mkdir -p $D/screenshots
+python3 -I scripts/logrun.py --dir $D/logs --step step-05-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @shot $D/screenshots/step05_hands.png @sleep 5 @shot $D/screenshots/step05_hands_5s.png
+```
+
+Built at 13:35:40, exit 0, no compiler warnings. The three hand pictures (painted into RAM at start-up) cost 9 KB
+of RAM over step 4:
+
+```text
+           FLASH:      463008 B    8388352 B      5.52%
+     dram0_0_seg:      175744 B     399108 B     44.03%
+```
+
+Flash: "Wrote 463008 bytes at 0x00000000 in 2.5 seconds … Hash of data verified".
+
+**6. Check it.** The screenshots (`steps/step-05/screenshots/step05_hands.png` and `step05_hands_5s.png` in the
+steps repo), taken at 13:37:23 by my Mac:
+
+- date "Sat 12 Dec", right;
+- hour hand between 1 and 2, minute hand at about 35 min, red markers on the 1 o'clock dot and the minute's dot:
+  1:35, the build time;
+- second hand at about 36 s in the first picture and on the 9 (45 s) in the second, with its red marker following
+  it: it moves.
+
+The watch shows 13:35-ish while my Mac says 13:37: as the guide warns, the clock starts at the build time and is late
+by flashing and booting. Here it's later still, because opening the console restarts the watch (step 3, point 6),
+and every restart starts the clock again from the build time. Step 10 takes the real time from the network.
+
+**Done** (the guide: "the second hand sweeps around the dial and the date is right"). Bonus not done (a ticking
+second hand, a different hand shape, or the time as digits).
+
+**7. Bonus: a ticking second hand, the time as digits, a wider minute hand** (`src/watchface.c`). All three of the
+guide's ideas. New constants next to the organisers':
+
+```c
+#define MINUTE_HAND_WIDTH  5 /* bonus: 3 -> 5, easier to see at a glance */
+...
+/* Bonus: the time as digits below the centre, and a second hand that ticks. */
+#define DIGITS_OFFSET_Y 46 /* pixels below the centre: the date's mirror image */
+#define SECOND_TICKS    1  /* 1: jump once per second, like a quartz watch; 0: sweep */
+```
+
+**Ticking**, in `update_hands()`:
+
+```c
+#if SECOND_TICKS
+	/* Bonus: whole seconds only, 60 tenths of a degree (6 degrees) each. */
+	const int32_t second_angle = (int32_t)((ms % 60000U) / 1000U * 60U);
+#else
+	const int32_t second_angle = (int32_t)((ms % 60000U) * 3U / 50U);
+#endif
+```
+
+Divide first, then multiply: integer division throws the milliseconds away (`48750 / 1000` is 48), so the angle only
+takes 60 values. That's `Math.floor(ms % 60000 / 1000) * 60` in JS; in C the floor comes free with integer
+division. `#if` is decided by the compiler, not at run time: like a build-time flag in a bundler, the unused line
+isn't in the firmware at all. The 33 ms timer still runs, but LVGL redraws a hand only when its angle changes, so
+the second hand now costs one redraw per second instead of thirty.
+
+**Digits**: a label made in `create_readouts()`, before `create_hands()`, so the hands pass over it (later LVGL
+objects are drawn on top, like later siblings in the DOM without `z-index`):
+
+```c
+	/* Bonus: created before the hands, so the hands pass over the digits, not under. */
+	digits_label = create_label(screen, &lv_font_montserrat_24, COLOR_INFO, "");
+	lv_obj_align(digits_label, LV_ALIGN_CENTER, 0, DIGITS_OFFSET_Y);
+```
+
+and a function the 1 s timer calls (plus `watchface_update()`, for the first frame):
+
+```c
+/* Bonus: "13:35" below the centre, rewritten only when the minute changes. */
+static void update_digits(void)
+{
+	struct clock_time now;
+
+	clock_get(&now);
+	if (now.minute == shown_minute) {
+		return;
+	}
+	shown_minute = now.minute;
+
+	lv_label_set_text_fmt(digits_label, "%02d:%02d", now.hour, now.minute);
+}
+```
+
+`%02d` is `String(n).padStart(2, "0")`. The early return copies `update_date()`: setting a label's text marks it
+for redrawing even when the text is the same, so it's set once a minute, not every second.
+
+**Wider minute hand**: only the constant. `paint_hand()` paints the picture from it at start-up, so the hand's image
+grows from 7 × 103 to 9 × 103 pixels, 4 bytes each: the 824 bytes `dram0_0_seg` grew by.
+
+Accessibility, the reason for two of the three: digits are faster to read than hands for many people, and exact
+(no guessing between minute dots); a 5 px minute hand is easier to tell apart from the 2 px second hand and to see
+at a glance. The digits are 24 px (step 2's size) in the organisers' `COLOR_INFO` grey `#C0C0C0`, 11.5 : 1 on black
+(WCAG AAA). One gap I left: the organisers' date is 14 px, small by the step 2 check.
+
+Build (no `-p`), flash, two screenshots:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 5 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 5 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-05
+python3 -I scripts/logrun.py --dir $D/logs --step step-05-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @shot $D/screenshots/step05_bonus.png @sleep 2 @shot $D/screenshots/step05_bonus_2s.png
+```
+
+Built at 14:05:19, exit 0, no compiler warnings:
+
+```text
+           FLASH:      463024 B    8388352 B      5.52%
+     dram0_0_seg:      176568 B     399108 B     44.24%
+```
+
+Flash: "Wrote 463024 bytes at 0x00000000 in 2.5 seconds … Hash of data verified".
+
+The screenshots (`steps/step-05/screenshots/step05_bonus.png` and `step05_bonus_2s.png` in the steps repo): "14:05"
+below the centre, matching the hands (hour hand just past 2, minute hand on the 1), the thicker minute hand, and the
+second hand at about 48 s, then 53 s. In both it points exactly at a minute dot, under its red marker, where a
+ticking hand stops; a sweeping one would usually be caught between dots. **Bonus done.**
