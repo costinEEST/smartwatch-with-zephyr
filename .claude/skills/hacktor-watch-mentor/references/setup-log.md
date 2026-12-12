@@ -2828,3 +2828,32 @@ and "7%"; `step06_low_off.png` the other half of the blink, with the icon gone a
 Catching the "off" half took a second try: my first three screenshots all showed the icon. The `shot` command
 blocks the UI thread while it dumps the screen, so shots taken at the same spacing kept landing on the same half of
 the blink. Different `@sleep`s between five shots gave two with the icon off and three with it on. **Bonus done.**
+
+**7. The bolt, seen; and a test level I forgot to switch off.** To see the bolt I unplugged the watch, meaning to let
+the battery drop. The face showed 7 % with the icon blinking, with and without the cable: the `battery_test 7` from
+point 6 was still on. It lives in RAM and only a restart clears it, and nothing had restarted the watch since:
+unplugging doesn't, the battery keeps it running. (The test level only changes the number on the face, not the
+battery or the charger.) So: cable back in, and the console, which restarts the watch anyway:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-06
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python scripts/shell_send.py --boot 5 /dev/cu.usbmodem14201 "battery_test off" app
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @sleep 3 @shot $D/screenshots/step06_charging.png
+```
+
+```text
+battery_test off
+battery: the fuel gauge again
+battery: 95%, charging
+voltage: 4.200 V
+```
+
+Unplugging and plugging back in was enough: the charger started a new cycle, at 4.200 V, the top of a lithium cell's
+charge. The screenshot (`steps/step-06/screenshots/step06_charging.png` in the steps repo) shows the white bolt in
+the battery icon next to "95%". So point 5's guess was right: the charger had simply finished. **Step 6 done,
+including the bolt.**
+
+Lesson: a test override must be switched off at the end of the test, in the same command list
+(`... "battery_test 7" @sleep 11 @shot ... "battery_test off"`), or it outlives the test.
