@@ -3354,3 +3354,194 @@ Movements: 3 → 8, 6 → 14, 12 → 0, 20 → 0. Up to 6 brisk raises and shake
 last in the run, so a tiring arm may play a part). The organisers' 6 sits at the top of the useful range: kept.
 
 Build: no warnings, `FLASH: 465312 B`, `dram0_0_seg: 176952 B` (44.34 %).
+
+### Step 9: Vibration
+
+**1. Start the step** from my step 8, the first start with the new NOTE (`a67463a`):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 9
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-09 from your step-08
+official changes step-08 -> step-09: 6 files taken as they are, 1 merged with yours
+  merged with your edits: src/main.c
+  you and the organisers changed the same lines; their version won there: src/power.c
+  NOTE: nothing of yours is left in src/power.c: their version won on every line you changed. Fine for TODO solutions; anything else you had added there (a function, a #define your other files use) is gone. Compare with your previous step:
+    diff ~/zephyrproject/hacktor-workshop/steps/step-08/src/power.c ~/zephyrproject/hacktor-workshop/steps/step-09/src/power.c
+TODOs of step 9:
+src/main.c:35:	/* TODO 9.5: include "haptic.h" at the top of this file and call haptic_init() here. */
+src/main.c:42:	/* TODO 9.6: play HAPTIC_CLICK here, so the watch says "I have booted". */
+src/haptic.c:83:	 * TODO 9.4: play the sequence. Three calls to the driver:
+app.overlay:155:	/* TODO 9.1: describe the DRV2605 haptic driver chip here, as a child
+prj.conf:75:# TODO 9.2: enable the haptics subsystem (CONFIG_HAPTICS) and the
+CMakeLists.txt:26:    # TODO 9.3: add src/haptic.c to this list
+Build: step.py build 9 -p   (first build of a step: -p)
+```
+
+The `diff` it suggests shows only my TODO 8.1 and 8.2 solutions and their comments, replaced by the organisers'
+equivalent code: the harmless case, as the note says. My bonuses of steps 5-8 are in `main.c`, `imu.c`, `imu.h`,
+`watchface.c` and `battery.c`. A first build, before the TODOs:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 9 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0, no warnings (`FLASH: 465312 B`, the same as step 8: `haptic.c` isn't in the build yet).
+
+What step 9 adds: `src/haptic.c` and `haptic.h`, for the DRV2605, the chip that drives the vibration motor and plays
+any of 123 effects from its ROM, but **not in the build yet**. The driver is already in Zephyr; wiring it into the
+project takes all four kinds of file, the way any chip is added to a Zephyr app:
+
+- **9.1, `app.overlay`:** the devicetree node for the chip at I2C address 0x5A, with the motor's settings (the
+  guide's table; the properties come from the driver's binding, `zephyr/dts/bindings/haptics/ti,drv2605.yaml`).
+- **9.2, `prj.conf`:** `CONFIG_HAPTICS` and `CONFIG_HAPTICS_DRV2605`.
+- **9.3, `CMakeLists.txt`:** `src/haptic.c` in the list of sources.
+- **9.4, `haptic.c`:** play a sequence: stop, configure, start.
+- **9.5 and 9.6, `main.c`:** start the haptics at boot, and a click when the watch has booted.
+
+The JS picture for 9.1-9.3: `npm install` (Kconfig: the package is there), an entry in a config file that tells it
+where the hardware is (devicetree), and adding the file to the bundle (CMake), before the first `import` (C).
+
+**2. TODOs 9.1-9.3: wire the chip in.** The devicetree node, inside `&i2c1` in `app.overlay`, with the properties of
+the binding `zephyr/dts/bindings/haptics/ti,drv2605.yaml` (only `actuator-mode` is required; the others have
+defaults meant for other motors, so the guide sets them for this one):
+
+```dts
+	haptic: drv2605@5a {
+		compatible = "ti,drv2605";
+		reg = <0x5a>;
+		zephyr,deferred-init; /* on the switched 3V3_2 rail, like the display */
+		actuator-mode = "ERM"; /* a spinning eccentric mass */
+		feedback-brake-factor = "4X";
+		loop-gain = "MEDIUM";
+		vib-rated-mv = <1384>;     /* the motor's rated voltage */
+		vib-overdrive-mv = <3009>; /* the most it may be driven with */
+	};
+```
+
+`prj.conf` gets `CONFIG_HAPTICS=y` and `CONFIG_HAPTICS_DRV2605=y`, and `CMakeLists.txt` gets `src/haptic.c` in
+`target_sources`. The guide's checkpoint, a build before any C:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 9 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0, no warnings, `FLASH: 465624 B` (+312 B): no `__device_dts_ord_... undeclared`, so the node's `compatible`,
+the driver and `DEVICE_DT_GET(DT_NODELABEL(haptic))` in `haptic.c` found each other. Like a bundler that resolves an
+`import` only if the package is installed and the name matches: the label `haptic` is the name, `compatible` picks
+the package.
+
+**3. TODO 9.4** (`src/haptic.c`, `haptic_play_sequence()`): stop, configure, start.
+
+```c
+	(void)haptics_stop_output(haptic);
+	ret = drv2605_haptic_config(haptic, DRV2605_HAPTICS_SOURCE_ROM, &config);
+	if (ret == 0) {
+		ret = haptics_start_output(haptic);
+	}
+```
+
+If loading the list fails, it doesn't start: the chip would replay the previous list. All of it runs under the
+organisers' mutex, since the shell and the UI can both ask for a buzz: like a promise queue that makes the second
+caller wait for the first.
+
+**4. TODOs 9.5-9.6** (`src/main.c`): `#include "haptic.h"`, `(void)haptic_init();` after `display_init()` (which
+switches on the rail the chip is on), and `(void)haptic_play(HAPTIC_CLICK);` once the watch face is up: "I have
+booted". The `(void)`: the watch works without vibration, so a failure is only reported by `haptic_init()` itself.
+
+**5. Build, flash, buzz:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 9 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 9 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-09
+python3 -I scripts/logrun.py --dir $D/logs --step step-09-dirty console -- python scripts/shell_send.py --boot 6 --wait 3 /dev/cu.usbmodem14201 "device list" buzz "buzz 47" "buzz 52" "buzz 0" "buzz 124"
+```
+
+No compiler warnings (`FLASH: 465744 B`, `dram0_0_seg: 177200 B`, 44.40 %). The console:
+
+```text
+- drv2605@5a (READY)
+  DT node labels: haptic
+hacktor:~$ buzz
+effect 14
+hacktor:~$ buzz 47
+effect 47
+hacktor:~$ buzz 52
+effect 52
+hacktor:~$ buzz 0
+effect must be 1..123
+hacktor:~$ buzz 124
+effect must be 1..123
+```
+
+The console only shows that the chip took each command, not that the motor turned: that needs a hand on the watch.
+In a scripted rerun I felt two of the expected four (the start-up click, then three buzzes 5 s apart). So I typed
+them myself in `miniterm`, the watch in my hand, a pause after each:
+
+```bash
+source ~/zephyrproject/env.sh && python -m serial.tools.miniterm /dev/cu.usbmodem14201 115200
+```
+
+`buzz 1`, `buzz 14`, `buzz 47`, `buzz 52`: **all four felt**. The click (effect 1) is a single tap of a few tens of
+milliseconds, easy to miss when it comes at an unknown moment, as the start-up click does. Done (the guide: "`buzz`
+in the console makes the watch vibrate"). (A second `miniterm` in another terminal failed with "Could not
+exclusively lock port": only one program can have the port open, here the first `miniterm`, still running.)
+
+Accessibility: vibration is a second channel, for people who can't see the display or don't look at it. The guide's
+bonus, a buzz on the full hour, would use it.
+
+**6. Bonus: a chime on every full hour, with my own pattern.** Both of the guide's ideas in one: the hourly buzz
+plays a pattern composed with `haptic_play_sequence()` and `HAPTIC_PAUSE()`.
+
+The first thought, a check in the watch face's 1 s timer, would have been silent exactly when it matters: `ui_thread`
+in `display.c` calls `lv_timer_handler()` only while the display is on, so LVGL timers stop when it's dark. So the
+chime has its own file and its own kernel timer:
+
+- `src/chime.c` (new, and listed in `CMakeLists.txt`): a `k_work_delayable` scheduled for the next full hour,
+  `HOUR_MS - clock_ms_of_day() % HOUR_MS` ms away, like a `setTimeout` to the next full hour that re-arms itself.
+  When it fires it checks the clock again (step 10 will set the clock from the network, and a jump would make the
+  schedule stale), plays the pattern only in the first 2 s of minute 0, and schedules the next one.
+- The pattern: `HAPTIC_DOUBLE_CLICK`, `HAPTIC_PAUSE(300)`, `HAPTIC_BUZZ`. Different from the single start-up click,
+  so the two can't be mistaken for each other.
+- Quiet hours: no chime from 22:00 to 06:59 (`QUIET_FROM_HOUR`, `QUIET_UNTIL_HOUR`), so a watch worn at night doesn't
+  wake anyone.
+- `src/main.c`: `chime_init()` after the start-up click. A shell command: `chime` plays the pattern now, `chime next`
+  says when the next check is due.
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 9 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 9 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-09
+python3 -I scripts/logrun.py --dir $D/logs --step step-09-dirty console -- python scripts/shell_send.py --boot 6 --wait 3 /dev/cu.usbmodem14201 chime "chime next" "chime x"
+```
+
+No compiler warnings (`FLASH: 465916 B`, `dram0_0_seg: 177360 B`, 44.44 %). The console:
+
+```text
+hacktor:~$ chime
+chime
+hacktor:~$ chime next
+now 16:51:48, next chime check in 491 s
+hacktor:~$ chime x
+usage: chime [next]
+```
+
+I felt the pattern after `chime`. Then the real test: the console closed (opening it restarts the watch, and the
+clock with it, back to the build time), the watch left alone, and **at 17:00 it played the pattern by itself**.
+
+Accessibility: the time can now be felt, not only seen, for someone who can't see the display or isn't looking at
+it. Not done: telling *which* hour (a pulse per hour, like a repeater watch). A sequence holds only 8 slots, effects
+and pauses together, so it would take several sequences one after the other.
