@@ -1381,6 +1381,7 @@ are in each step's `logs/` (not committed); redacted copies in `logs-shared/` ar
 **1. Create the step folder.**
 
 ```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
 python3 -I scripts/step.py start 1
 ```
 
@@ -1418,6 +1419,7 @@ cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1
 **4. Flash it** (this replaced the factory firmware; it's in `backup/`, §15 g):
 
 ```bash
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
 python3 -I scripts/step.py flash 1 /dev/cu.usbmodem14201
 ```
 
