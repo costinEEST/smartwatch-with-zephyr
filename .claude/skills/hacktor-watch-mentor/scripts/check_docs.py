@@ -532,6 +532,11 @@ def check_paths(prog: str, args: list[str], cwd: Path | None) -> list[str]:
     script = next((i for i, a in enumerate(args) if a.endswith("section.py")), None)
     if script is not None:
         args = args[: script + 2]
+    # sed SCRIPT FILE...: the script ("s/a/b/") is not a path
+    if prog == "sed":
+        first = next((i for i, a in enumerate(args) if not a.startswith("-")), None)
+        if first is not None:
+            args = args[:first] + args[first + 1 :]
     # logrun.py LABEL -- COMMAND, emu.py ... -- ESP-EMU ARGS: what follows -- is another program's
     if prog.startswith("python") and "--" in args:
         args = args[: args.index("--")]

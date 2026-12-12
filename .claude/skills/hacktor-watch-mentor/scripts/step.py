@@ -278,12 +278,43 @@ def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
 
 def link_local_conf(p: Paths, dest: Path) -> None:
     link = dest / "local.conf"
-    if link.is_symlink() or link.exists():
-        return
-    link.symlink_to(os.path.relpath(p.workshop / "local.conf", dest))
-    if not (p.workshop / "local.conf").exists():
+    if not (link.is_symlink() or link.exists()):
+        link.symlink_to(os.path.relpath(p.workshop / "local.conf", dest))
+    check_local_conf(p, dest)
+
+
+def conf_names(path: Path) -> set[str]:
+    text = path.read_text() if path.exists() else ""
+    return set(re.findall(r"^(CONFIG_\w+)=", text, re.M))
+
+
+def check_local_conf(p: Paths, dest: Path) -> None:
+    """local.conf is shared by all steps, but each step's Kconfig knows only some settings:
+    one it doesn't know stops the build ("Aborting due to Kconfig warnings")."""
+    conf = p.workshop / "local.conf"
+    if not conf.exists():
         print(
-            f"note: {p.workshop / 'local.conf'} doesn't exist yet: the firmware builds offline (radio off)"
+            f"note: {conf} doesn't exist yet: the owner name stays the default 'hacker'."
+        )
+        print(
+            f"      Create it from this step's example: cp {dest / 'local.conf.example'} {conf}"
+        )
+        return
+    have, example = conf_names(conf), conf_names(dest / "local.conf.example")
+    unknown, missing = sorted(have - example), sorted(example - have)
+    if unknown:
+        print(
+            f"WARNING: {conf} sets {', '.join(unknown)}, which {dest.name} doesn't know: the build will"
+        )
+        print(
+            "         fail. Comment those lines out (#) until the step whose local.conf.example has them."
+        )
+    if missing:
+        print(
+            f"note: {dest.name}'s local.conf.example has new settings: {', '.join(missing)}."
+        )
+        print(
+            f"      Copy them from {dest / 'local.conf.example'} into {conf}, then build with -p."
         )
 
 
