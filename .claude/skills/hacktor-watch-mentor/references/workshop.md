@@ -40,7 +40,8 @@ ESP32-S3 · Zephyr RTOS **4.4** · LVGL 9.5 · BLE GATT, Wi-Fi, MQTT · west, Ze
 - Builds with **stock Zephyr v4.4.0** and SDK 1.0.1. GPL-3.0, derived from `dantudose/Hacktor_Basic`.
 - Git tags `step-01` … `step-11` and `solution`. Each tag is the code as you *start* that step, with numbered `TODO` comments.
   `git switch -c mywatch step-01`, then after each step: `git add -A && git commit -m "step N done"` and `git merge -X theirs step-0N+1`.
-  To skip ahead or recover: `git switch -C mywatch step-05`.
+  To skip ahead or recover: `git switch -C mywatch step-05`. (That's the guide's way; this repo uses one folder per step
+  instead: setup-log §23.)
 - Location expected by the guide: `~/zephyrproject/hacktor-workshop` (next to `zephyr/`). Personal settings (name, watch id, Wi-Fi) go in `local.conf`
   (copy from `local.conf.example`, git-ignored). After creating it, build once with `-p`.
 - Build/flash/console: `west build -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop`,

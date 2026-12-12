@@ -46,8 +46,10 @@ one section at a time. All paths are relative to this skill folder; run the scri
   If a build or runtime problem looks compiler-related, suspect this first; option 2 (SDK 1.0.1 in a container) can
   rule it in or out.
 - Board target `esp32s3_devkitc/esp32s3/procpu`; CPU Xtensa LX7, first core only.
-- Workshop firmware `~/zephyrproject/hacktor-workshop` (tags `step-01` … `step-11`, `solution`; learner's branch
-  `mywatch`). From `~/zephyrproject`:
+- Workshop firmware `~/zephyrproject/hacktor-workshop` (tags `step-01` … `step-11`, `solution`). **The learner works
+  in one folder per step**, `hacktor-workshop/steps/step-NN` (their own git repo, published on GitHub), through
+  `python3 -I scripts/step.py start|build|flash|console N` (setup-log `23`), not on the guide's `mywatch` branch.
+  The plain commands, from `~/zephyrproject`:
   build `west build -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop`,
   flash `west flash -d build-hacktor --esp-device /dev/cu.usbmodemXXXX`,
   console `python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200`.
@@ -59,6 +61,7 @@ one section at a time. All paths are relative to this skill folder; run the scri
 
 | The question is about | Read | Key fact to start from |
 |---|---|---|
+| Starting a step, step folders, publishing them | setup-log `23` | `step.py start N` merges the official changes into a copy of step N-1 |
 | A workshop step or TODO | `references/ocw/si/workshops/hacktor.md`, one step: `section.py … "TODO 2.1"` or `"Step 7"` | The main source for Saturday. Steps: 1 hello + shell command, 2 display, 3 touch, 4 dial, 5 hands + date, 6 battery, 7 steps (IMU registers), 8 sleep/wake, 9 haptics, 10 Wi-Fi + MQTT, 11 quiz |
 | An embedded or Zephyr term | `references/glossary.md` | Explain with a JS comparison |
 | Chips, pins, buses, I2C addresses, USB | `references/hardware.md` | I2C: 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU |

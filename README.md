@@ -28,7 +28,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [ ] `cp local.conf.example local.conf` in `~/zephyrproject/hacktor-workshop`, then fill in the watch id (from the sticker) and the MQTT broker IP (on the projector). Build once with `-p`.
 - [ ] Before the first flash: identify the watch and back up its original firmware (`esptool chip-id`, `flash-id`, `read-flash … backup/factory-firmware.bin`). Then use the console and shell to see what it's doing: [setup-log §15](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 - [ ] First flash: confirm the Intel-Mac toolchain works on real hardware. The console should start with `*** Booting Zephyr OS build v4.4.0 ***`.
-- [ ] Start my branch: `git switch -c mywatch step-01`
+- [ ] Start step 1 in its own folder: `python3 -I scripts/step.py start 1` (`steps/` already initialised; [setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [ ] Tell the organisers about the `imu.c` labelling bug in [hacktorwatch/hacktor-workshop](https://github.com/hacktorwatch/hacktor-workshop): at boot the solution prints `LSM6DSL ready (WHO_AM_I 0xff)`, because `src/imu.c` reuses the `WHO_AM_I` variable to read `WAKE_UP_SRC` (line 120) and prints that (line 122). The check itself at line 98 is correct. I'd tell them in person on Saturday rather than file an issue now, since they finished the repo just yesterday (2026-12-09). If they'd like an issue, open one afterwards. Details: [setup-log §12](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 
 ### Later
@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] One folder per workshop step, `hacktor-workshop/steps/step-NN`, a git repo of its own to publish on GitHub, with each step's logs inside: [step.py](.claude/skills/hacktor-watch-mentor/scripts/step.py) ([setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Console, build, flash and emulator output saved to dated log files named by workshop step: [logrun.py](.claude/skills/hacktor-watch-mentor/scripts/logrun.py), `emu.py --log` ([setup-log §22](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Skill audited (2026-12-12) after Addy Osmani's *Audit Your Agent Files*: generic advice and repeated facts removed, must-hold rules enforced as permissions, repo rules moved to AGENTS.md ([setup-log §21](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The skill reads only what each question needs (2026-12-12): SKILL.md halved, a section reader and a gotchas file, after the *Jev Engineering for Coding Agents* paper ([setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
@@ -102,12 +103,18 @@ west flash -d build-hacktor --esp-device /dev/cu.usbmodemXXXX
 python -m serial.tools.miniterm --dtr 0 --rts 0 /dev/cu.usbmodemXXXX 115200   # console; exit with Ctrl+]
 ```
 
-Step workflow in `~/zephyrproject/hacktor-workshop`:
+Step workflow: one folder per step in `~/zephyrproject/hacktor-workshop/steps/`, my own repo ([setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md)). From the skill folder:
 
 ```bash
-git add -A && git commit -m "step 1 done"        # keep my work
-git merge -X theirs step-02 -m "start step 2"    # bring in the next step
-git switch -C mywatch step-05                    # fell behind: take the official start of a step (drops my changes)
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 2               # my step-01 + the official step-02 changes
+python3 -I scripts/step.py build 2 -p            # logs go to steps/step-02/logs/
+python3 -I scripts/step.py start 5 --fresh       # fell behind: the official step-05 only
+python3 -I scripts/step.py share-logs 2          # redacted copies of the logs, to publish (raw logs stay out of git)
+```
+
+```bash
+cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "step 1 done"   # keep my work
 ```
 
 On the watch console: `hello`, `app`, `buzz [1..123]`, `notify <text>`, `quiz`, `kernel thread stacks`, `wifi scan`.
@@ -194,6 +201,7 @@ smartwatch-with-zephyr/
 │       ├── container_build.py         ← option 2: west build in the SDK 1.0.1 container (Podman)
 │       ├── check_docs.py              ← checks every documented command (static, outputs, fresh install, emulator)
 │       ├── books.py                   ← search the books in backup/ by page (index, search, toc, show, images)
+│       ├── step.py                    ← one folder per workshop step in hacktor-workshop/steps/ (your own repo), with logs per step
 │       ├── logrun.py                  ← run the console, a build or a flash and save its output to ~/zephyrproject/logs/
 │       ├── section.py                 ← print one section of a long Markdown file (or list sections with word counts)
 │       └── cursuri_links.py           ← builds cursuri/slides/LINKS.md

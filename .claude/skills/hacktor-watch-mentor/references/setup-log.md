@@ -38,6 +38,7 @@ Podman VM "podman-machine-default" ← a small Linux VM that runs the emulator's
 | **Podman VM** | A hidden Linux computer for containers, like Docker Desktop | `podman machine` | `podman machine start` after a reboot | `podman machine list` → "Currently running" |
 | **Option 2 build container** (SDK 1.0.1) | Backup compiler: the workshop's official SDK in Linux, like a Docker build image | image `hacktor-zephyr:sdk-1.0.1` in the Podman VM; recipe in the skill's `container/` | `python3 -I scripts/container_build.py [--pristine]` (from the skill folder), then `west flash -d build-hacktor-sdk101 --no-rebuild …` | see §17 |
 | **check_docs.py** | Checks every documented command: options exist, outputs still true, fresh install, watch commands in the emulator | skill's `scripts/` | `python3 -I scripts/check_docs.py [--levels 1,2,4]` | see §18 |
+| **step.py** | Each workshop step in its own folder `hacktor-workshop/steps/step-NN`, a git repo of its own you can publish; build, flash and console with logs per step | skill's `scripts/` | `python3 -I scripts/step.py start 1`, `build 1 -p` | `python3 -I scripts/step.py status` (§23) |
 | **logrun.py** | Runs a command (console, build, flash) and also saves its output to a file named by date, workshop step and label, like piping to `tee` but works with the interactive console | skill's `scripts/`; logs in `~/zephyrproject/logs/` | `python3 -I scripts/logrun.py console -- python -m serial.tools.miniterm …` | see §22 |
 | **section.py** | Prints one section of a long Markdown file, or lists sections with word counts | skill's `scripts/` | `python3 -I scripts/section.py references/setup-log.md 15/f` | see §20 |
 | **books.py** | Searches the four PDF books in `backup/` by page, like a local search engine for them | skill's `scripts/`; index in `backup/text/` | `python3 -I scripts/books.py search 'k_timer'` | see §19 |
@@ -391,6 +392,8 @@ git -C hacktor-workshop switch main    # back to the branch (main = solution)
 ```
 
 ### On Saturday: start your own branch
+
+> This is the guide's way, one branch for all steps. This repo uses a folder per step instead: §23.
 
 ```bash
 cd ~/zephyrproject/hacktor-workshop
@@ -1216,3 +1219,89 @@ grep -n -m1 -B5 -A20 -E "FATAL EXCEPTION|error|failed" ~/zephyrproject/logs/late
 
 Other options: `--dir` for another folder, `--repo` for another checkout to take the step from. The logs folder is
 outside this repo, so nothing gets committed by accident.
+
+---
+
+## 23. One folder per step, published as your own repo: `scripts/step.py` (2026-12-12)
+
+The guide does every step on one branch, `mywatch`, in `hacktor-workshop` itself (§10). Instead, each step gets its own
+folder you can keep, compare, rebuild and publish, with that step's logs inside:
+
+```text
+~/zephyrproject/hacktor-workshop/        the organisers' checkout: stays on main, untouched
+├── local.conf                           your settings (Wi-Fi, watch id), once for all steps
+└── steps/                               YOUR git repository (hidden from the checkout's git status)
+    ├── README.md, LICENSE, .gitignore   written by `step.py init`; LICENSE = GPL v3, as the workshop code
+    ├── step-01/                         a complete app: src/, prj.conf, app.overlay, …
+    │   ├── local.conf -> ../../local.conf   a link, never committed
+    │   ├── logs/                        console, build and flash logs of this step (§22); NOT committed
+    │   └── logs-shared/                 redacted copies to publish: `step.py share-logs N`
+    ├── step-02/
+    └── …
+~/zephyrproject/build-step-01/, build-step-02/, …   one build folder per step (~190 MB each, not in git)
+```
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py init                  # once (done 2026-12-12)
+python3 -I scripts/step.py start 1               # steps/step-01 from the official tag step-01; lists TODO 1.x
+python3 -I scripts/step.py build 1 -p            # -p the first time in a step
+python3 -I scripts/step.py flash 1 /dev/cu.usbmodemXXXX
+python3 -I scripts/step.py console 1 /dev/cu.usbmodemXXXX   # exit: Ctrl+]
+python3 -I scripts/step.py status                # which steps exist, built / out of date, committed, last log
+python3 -I scripts/step.py share-logs 1          # redacted copies of step-01's logs, to publish
+```
+
+**Starting the next step.** `step.py start 2` copies your `step-01` (without its logs) and brings in only what the
+organisers changed between tags `step-01` and `step-02`, file by file:
+
+- a file you didn't touch: the official new version;
+- a file you changed, on other lines than they did: both changes, merged (`git merge-file`);
+- the same lines changed by both (typically your solution of a TODO vs their official one): their version wins
+  there, as with the guide's `git merge -X theirs`. It lists those files, so you can compare with your previous step;
+- your own new files come along;
+- a file you removed or renamed that the organisers changed: reported as a **CONFLICT**, not recreated. It prints
+  the `git diff` of their changes, so you can apply them to your renamed file by hand.
+
+Fell behind or stuck: `step.py start 5 --fresh` takes the official step-05 with none of your code. A folder that
+already exists is never overwritten: `--replace` moves the old one to `steps/.trash/` first. Whenever a step folder is
+created, its old `build-step-NN` is deleted, so the firmware of a replaced folder can't be flashed by mistake.
+`status`, `flash` and `emu` call a build "out of date" when a source file is newer than the firmware or the build came
+from another folder; `flash` and `emu` refuse it until you build again.
+
+**Commit as you go** (in `steps/`, your repository):
+
+```bash
+cd ~/zephyrproject/hacktor-workshop/steps
+git add -A && git commit -m "step 1 done"
+```
+
+The log names say `step-01-dirty` while the folder has uncommitted changes.
+
+**Logs and privacy.** The raw logs in `step-NN/logs/` are in `.gitignore`, so `git add -A` never stages them: the
+console prints your watch id, name, Wi-Fi network, the broker's and the watch's IP address and MAC (`~` replaces only
+your home folder, §22). To publish a step's logs, `step.py share-logs N` writes copies to `step-NN/logs-shared/` with
+the values from your `local.conf` (owner, watch id, Wi-Fi name and password, broker), MAC addresses, IPv4 addresses
+and MAC-made ids (`w1a2b3c`) replaced by `<owner>`, `<watch_id>`, `<ip>`, … Read them before committing: anything
+else you typed at the console stays as is. `local.conf`, build folders and `.trash/` are in `.gitignore` too.
+
+**Publishing** (a public repo; your choice of name):
+
+```bash
+cd ~/zephyrproject/hacktor-workshop/steps
+gh repo create hacktor-watch-steps --public --source . --push
+```
+
+The workshop code is GPL v3, so your repo must stay GPL v3: keep `LICENSE`, and the README `init` writes credits
+hacktorwatch/hacktor-workshop and says the changes are yours.
+
+Codex's review (same day) found three problems, fixed and retested on a copy: raw logs were staged by `git add -A`
+(now ignored, `share-logs` added); a replaced step still counted as built (old build now deleted, "out of date"
+check added); a renamed file came back with the official content (now a CONFLICT).
+
+Tested on a copy of the workshop repo: init; start 1; an edit to TODO 1.1's lines and to an unrelated line; start 2
+(the unrelated edit kept, the official step-1 solution won on the TODO lines, own new file kept, no conflict markers);
+`build 2 -p` (exit 0, `dram0` 37.9%, log in `step-02/logs/` named `…_step-02-dirty_build.log`); `--fresh`,
+`--replace`, errors for a missing build or step. Not tried yet: `flash`, `console` and `emu` through step.py, on a
+real watch.

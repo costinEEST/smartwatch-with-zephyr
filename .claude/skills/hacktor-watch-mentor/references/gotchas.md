@@ -18,6 +18,15 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - Don't read a whole build log: `west build … 2>&1 | grep -E "error|warning|FLASH|dram0" | head -20`. On a failure, the first `error:` is the real one: `… 2>&1 | grep -m1 -B5 -A15 "error:"`.
 - Stay on Zephyr v4.4.0 until after the workshop, even though 4.5 is out (§10, §16).
 
+## Step folders (step.py)
+
+- The code of step N is in `~/zephyrproject/hacktor-workshop/steps/step-NN/`, built into `~/zephyrproject/build-step-NN`. Edit there, not in `hacktor-workshop/src/` (that's the organisers' `main`, the full solution) (§23).
+- `start N` reports files where the learner's lines lost to the official ones: if their TODO solution "disappeared", it's in `step-(N-1)`, by design (§23).
+- `steps/` is the learner's own repository: commit there (`cd …/steps`), not in `hacktor-workshop` (§23).
+- Raw logs in `step-NN/logs/` are git-ignored on purpose (watch id, Wi-Fi name, IPs). To publish them: `step.py share-logs N`, then read `logs-shared/` before committing (§23).
+- `start N` prints CONFLICT for a file the learner renamed or removed that the organisers changed: their changes must be applied by hand, using the `git diff` it prints (§23).
+- Never `--replace` a step folder without saying so: the old one goes to `steps/.trash/`, but the learner may not know (§23).
+
 ## Flashing and the console
 
 - `west flash -d DIR -H` (or any `west flash` on a build that looks stale) **rebuilds DIR first**. Add `--no-rebuild` when you only want to flash, and always for option 2's `build-hacktor-sdk101` (§17, §18).
