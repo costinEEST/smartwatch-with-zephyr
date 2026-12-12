@@ -1755,3 +1755,69 @@ gh api repos/costinEEST/hacktor-watch-steps/license --jq .license.spdx_id   # �
 Result: https://github.com/costinEEST/hacktor-watch-steps, public, GPL-3.0, steps 1 and 2. Next steps end with
 `git add -A && git commit -m "..." && git push` in `~/zephyrproject/hacktor-workshop/steps`.
 
+
+**10. Bonus: colour, big font, position, a second label** (`src/main.c`, `create_hello_screen()`). `prj.conf` already
+had `CONFIG_LV_FONT_MONTSERRAT_32=y`, so only `main.c` changed:
+
+```c
+	/* TODO 2.3 (done): a label with my name, a little above the middle of the screen. */
+	lv_obj_t *label = lv_label_create(screen);
+
+	lv_label_set_text_fmt(label, "Hello, %s!", CONFIG_HACKTOR_OWNER);
+	/* Bonus: orange, in the 32 px font (CONFIG_LV_FONT_MONTSERRAT_32 in prj.conf). */
+	lv_obj_set_style_text_color(label, lv_palette_main(LV_PALETTE_ORANGE), 0);
+	lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0);
+	/* Centred, then moved 20 px up to make room for the second label. */
+	lv_obj_align(label, LV_ALIGN_CENTER, 0, -20);
+
+	/* Bonus: a second label of my own, light blue, 24 px below the middle. */
+	lv_obj_t *subtitle = lv_label_create(screen);
+
+	lv_label_set_text(subtitle, "Zephyr + LVGL");
+	lv_obj_set_style_text_color(subtitle, lv_color_hex(0x5AC8FA), 0);
+	lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_20, 0);
+	lv_obj_align(subtitle, LV_ALIGN_CENTER, 0, 24);
+```
+
+In DOM terms:
+
+- `lv_palette_main(LV_PALETTE_ORANGE)` is a named colour from LVGL's Material palette, like `color: orange` in CSS.
+  `lv_color_hex(0x5AC8FA)` is `color: #5AC8FA`: the same six hex digits, written as a C number.
+- `lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0)` is `label.style.font = "32px Montserrat"`, with one
+  difference: there are no web fonts to load. Each size is a table of glyph bitmaps compiled into the firmware, and
+  only the sizes switched on in `prj.conf` exist. The `&` passes the table's address, like passing an object by
+  reference in JS. Using a size that isn't switched on fails at link time ("undefined reference"), not at run time.
+- `lv_obj_align(label, LV_ALIGN_CENTER, 0, -20)` is like `position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%) translateY(-20px)`: pick an anchor of the parent (here its centre), then shift by
+  x, y pixels. y grows downwards, as in CSS. `lv_obj_center(label)` from TODO 2.3 is the same call with 0, 0.
+- The second label is a second `appendChild` on the same parent; each object gets its own styles (no cascade from
+  the first label).
+
+The screen is 240×240 and round (the screenshot doubles it to 480×480), so the 32 px line must stay near the middle:
+"Hello, Costi!" is about 190 px wide, and 20 px above the centre the circle is still about 236 px wide.
+
+Build (no `-p`: `prj.conf` didn't change), flash, screenshot:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 2 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 2 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-02
+python3 -I scripts/logrun.py --dir $D/logs --step step-02-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @shot $D/screenshots/step02_bonus.png
+```
+
+Build exit 0, no warnings; the firmware grew by 67728 bytes:
+
+```text
+           FLASH:      499248 B    8388352 B      5.95%
+     dram0_0_seg:      152496 B     399108 B     38.21%
+```
+
+That growth is the 32 px font. It was switched on in `prj.conf` since step 2 started, but nothing used it, so the
+linker dropped it; now `main.c` takes its address and its glyphs are kept. RAM (`dram0_0_seg`) didn't change: fonts
+stay in flash. Flash: "Wrote 499248 bytes at 0x00000000 in 2.9 seconds … Hash of data verified". Screenshot:
+"saved …/step02_bonus.png (480x480)".
+
+The screenshot (`steps/step-02/screenshots/step02_bonus.png` in the steps repo): "Hello, Costi!" in orange, in the
+big font, a little above the middle, and "Zephyr + LVGL" in light blue below it. **Bonus done.**
