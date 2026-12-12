@@ -30,7 +30,7 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 ## Flashing and the console
 
 - `west flash -d DIR -H` (or any `west flash` on a build that looks stale) **rebuilds DIR first**. Add `--no-rebuild` when you only want to flash, and always for option 2's `build-hacktor-sdk101` (§17, §18).
-- Before the very first flash, back up the watch's original firmware once: `esptool --port PORT read-flash 0 ALL backup/factory-firmware.bin` (§15 b).
+- The factory firmware is backed up and verified (`backup/factory-firmware.bin`, 2026-12-12, §15 g), so flashing this watch is safe; `erase-flash` stays forbidden anyway (`.claude/settings.json`). Before the very first flash of another watch, back up its original firmware once: `esptool --port PORT read-flash 0 ALL backup/factory-firmware.bin` (§15 b).
 - No `/dev/cu.usbmodem*` at all = a charge-only cable. Flashing fails or the port never appears = hold BOOT, press and release RESET, release BOOT, flash again (hardware.md → USB).
 - Each reset makes the port disappear and come back: an open console loses the connection, so reopen it (hardware.md → USB).
 - Open the console with `--dtr 0 --rts 0`, or connecting restarts the watch (§15 c).

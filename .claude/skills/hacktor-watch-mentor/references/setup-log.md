@@ -580,7 +580,7 @@ and `clang-format --style=file:zephyr/.clang-format` runs on `src/main.c`. Openi
 
 ---
 
-## 15. First time you plug in the watch: what is it, and what is it doing? (written 2026-12-10, not yet tried on a watch)
+## 15. First time you plug in the watch: what is it, and what is it doing? (written 2026-12-10; a, b and the backup done on the watch 2026-12-12, see g)
 
 Three layers, from "works with any firmware" to "needs the workshop firmware". Do them in this order on Saturday,
 **before** the first `west flash`. Every command assumes `source ~/zephyrproject/env.sh` and a USB-C *data* cable.
@@ -714,6 +714,64 @@ comparison, with register windows and instruction tables: [arm-vs-xtensa.md](arm
 | `printf` debugging (here `printk`, the console and the shell) | SWD, J-Link, Ozone: the ESP32-S3 debugs over JTAG, built into the same USB-C port |
 | Watchdogs, RTOS pitfalls (stack overflow, priorities), memory bugs | Arm and Thumb instructions: the disassembly here is Xtensa |
 | The ELF format, `readelf`/`objdump`/`addr2line` (use the `xtensa-…-` versions) | ITM/ETM hardware tracing, TrustZone |
+
+### g) Done on the real watch, 2026-12-12: found it, identified it, backed it up
+
+The first time the watch was plugged in (the USB-C data cable from the README, straight into the Mac). Commands in the
+order they were run, from the skill folder after `source ~/zephyrproject/env.sh`; each esptool run went through
+`scripts/logrun.py` (§22), so the full output is in `~/zephyrproject/logs/2026-12-12_*_{security,backup,verify}.log`.
+
+**1. Is it there?** One new serial port, and macOS sees an Espressif USB device (vendor id 0x303A = 12346):
+
+```bash
+ls /dev/cu.usbmodem*                                             # → /dev/cu.usbmodem14201
+ioreg -p IOUSB -l -w0 | grep -i '"USB Product Name"\|idVendor'   # "USB JTAG_serial debug unit", idVendor 12346
+```
+
+The number in the port name depends on which USB-C socket you use; this one was `14201`, not the `1101` in b).
+
+**2. What is it?** (read-only; each command resets the watch once at the end)
+
+```bash
+PORT=/dev/cu.usbmodem14201
+esptool --port $PORT chip-id
+esptool --port $PORT flash-id
+python3 -I scripts/logrun.py security -- esptool --port $PORT get-security-info
+```
+
+| | This watch |
+|---|---|
+| Chip | ESP32-S3 (QFN56), revision v0.2, dual core + LP core, 240 MHz, Wi-Fi + BT 5 (LE) |
+| Flash | 8 MB inside the chip package, GigaDevice (manufacturer `c8`, device `4017`) |
+| Crystal | 40 MHz |
+| USB mode | USB-Serial/JTAG (the chip's own USB, no USB-to-serial adapter chip) |
+| Security | Secure Boot disabled, Flash Encryption disabled, all key blocks empty: anything can be flashed |
+| MAC | printed by `chip-id` (kept out of this public file) |
+
+**3. Back up what it came with**, then check the copy against the watch:
+
+```bash
+python3 -I scripts/logrun.py backup -- esptool --port $PORT read-flash 0 ALL ~/Desktop/github/smartwatch-with-zephyr/backup/factory-firmware.bin
+python3 -I scripts/logrun.py verify -- esptool --port $PORT verify-flash 0 ~/Desktop/github/smartwatch-with-zephyr/backup/factory-firmware.bin
+shasum -a 256 ~/Desktop/github/smartwatch-with-zephyr/backup/factory-firmware.bin
+```
+
+- `read-flash` read 8,388,608 bytes (the whole 8 MB) in 39 seconds, about 1.7 Mbit/s.
+- `verify-flash`: "Verification successful (digest matched)".
+- SHA-256 `20a3e6aa7e0674b933bc1b7d35607abfc12b0a726115465b0502df146acb694a`: if the file ever changes, this won't match.
+- `backup/` is gitignored, so the file stays on this Mac. Copy it somewhere else too if you want a second copy.
+
+**4. What was on it?** `esptool image-info` and `strings` on the backup: an ESP32-S3 image (DIO, 80 MHz) built with
+**Zephyr v4.4.0** ("*** Booting Zephyr OS build v4.4.0 ***"), with `hacktor-%s` and "Publish: Hello from Hacktor"
+strings and Wi-Fi driver messages, so a Hacktor firmware the organisers flashed. About 4 MB of the 8 MB is used.
+
+```bash
+esptool image-info backup/factory-firmware.bin
+strings -n 8 backup/factory-firmware.bin | grep -i -m12 "zephyr\|hacktor"
+```
+
+To put it back at any time: `esptool --port $PORT write-flash 0 backup/factory-firmware.bin` (asks first in Claude
+Code, see `.claude/settings.json`). Next: the serial console (c) to see what this firmware prints.
 
 ---
 
