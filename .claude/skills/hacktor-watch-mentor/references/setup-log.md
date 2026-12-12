@@ -2544,3 +2544,287 @@ The screenshots (`steps/step-05/screenshots/step05_bonus.png` and `step05_bonus_
 below the centre, matching the hands (hour hand just past 2, minute hand on the 1), the thicker minute hand, and the
 second hand at about 48 s, then 53 s. In both it points exactly at a minute dot, under its red marker, where a
 ticking hand stops; a sweeping one would usually be caught between dots. **Bonus done.**
+
+### Step 6: Battery
+
+**1. Start the step** from my step 5, the first start with the "part yours, part theirs" warning (`b1dca33`):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 6
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-06 from your step-05
+official changes step-05 -> step-06: 7 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: src/watchface.c
+  WARNING: src/watchface.c is part yours, part theirs. Their version won where you both changed lines, but your other edits there were kept, and they may no longer build or fit (for example code whose #defines were in a part where theirs won). Compare it with the official file:
+    git -C ~/zephyrproject/hacktor-workshop show step-06:src/watchface.c | diff - ~/zephyrproject/hacktor-workshop/steps/step-06/src/watchface.c
+  and to take the official file whole:
+    git -C ~/zephyrproject/hacktor-workshop show step-06:src/watchface.c > ~/zephyrproject/hacktor-workshop/steps/step-06/src/watchface.c
+TODOs of step 6:
+src/battery.c:52:	 * TODO 6.1: ask the fuel gauge how full the battery is.
+src/watchface.c:386:	 * TODO 6.2: show the battery level.
+Build: step.py build 6 -p   (first build of a step: -p)
+```
+
+The warning did its job on its first run. The diff it suggests showed what of my step 5 bonus survived in
+`watchface.c`:
+
+- `MINUTE_HAND_WIDTH 5`: self-contained, still works. **Kept**, it was an accessibility choice.
+- `digits_label` and `shown_minute`: the code that used them (`update_digits()`, the label in `create_readouts()`)
+  was in parts where theirs won, so they were dead, and the compiler would warn "defined but not used". **Removed.**
+
+After that, `watchface.c` differs from the official file in that one line, and the rest of `src/` matches the tag:
+
+```bash
+cd ~/zephyrproject/hacktor-workshop
+git show step-06:src/watchface.c | diff - steps/step-06/src/watchface.c
+```
+
+```text
+30c30
+< #define MINUTE_HAND_WIDTH  3
+---
+> #define MINUTE_HAND_WIDTH  5 /* bonus: 3 -> 5, easier to see at a glance */
+```
+
+The ticking second hand and the digits stay in `step-05/`.
+
+What step 6 adds:
+
+- `app.overlay`: the MAX17048 fuel gauge at I2C address 0x36 (deferred init: it sits on the 3V3_2 rail), and the
+  charger's status pin, GPIO 21, active-low, declared as a `gpio-keys` input.
+- `prj.conf`: `CONFIG_FUEL_GAUGE` and `CONFIG_MAX17048`.
+- `src/battery.c`: starts the gauge, reads the charger pin.
+- `src/watchface.c`: a battery icon (outline, a fill bar, a bolt for charging) and a percentage, right of the centre.
+- `src/main.c`: the `app` command prints the battery too.
+
+The two TODOs:
+
+- **6.1, `battery_read_percent()`** (`battery.c`): one call, `fuel_gauge_get_prop()` with
+  `FUEL_GAUGE_RELATIVE_STATE_OF_CHARGE`. Zephyr's fuel gauge API is the same for every chip, like a browser API
+  (`navigator.getBattery()`) in front of whatever hardware the laptop has.
+- **6.2, `update_battery()`** (`watchface.c`): "<n>%" in the label, the fill bar as wide as the charge, blue
+  normally and red when low.
+
+**2. TODO 6.1** (`src/battery.c`, `battery_read_percent()`): ask the fuel gauge.
+
+```c
+	/* TODO 6.1 (done): one call to Zephyr's fuel gauge API, the same for every chip. */
+	ret = fuel_gauge_get_prop(gauge, FUEL_GAUGE_RELATIVE_STATE_OF_CHARGE, &val);
+	if (ret < 0) {
+		return ret;
+	}
+	/* The estimate can overshoot a little on a full battery. */
+	*percent = MIN(val.relative_state_of_charge, 100);
+	return 0;
+```
+
+Two C habits in five lines. **Errors are return values**, not exceptions: Zephyr functions return 0 or a negative
+error code (`-EIO`, `-ENODEV`, …), and the caller checks and passes it up, which in JS would be a `throw` caught
+further up. **The answer comes back through a pointer**: `&val` hands the function the address of my variable to fill
+in, because the return value is already taken by the error code. `val` is a `union`: one block of memory that holds
+whichever property was asked for (`val.relative_state_of_charge` here, `val.voltage` for another property). `MIN()`
+is Zephyr's macro for `Math.min`.
+
+**3. TODO 6.2** (`src/watchface.c`, `update_battery()`): show it.
+
+```c
+	/* TODO 6.2 (done): the number, a bar as wide as the charge, red when low. */
+	lv_label_set_text_fmt(battery_label, "%u%%", percent);
+	/* 0..100 % onto 0..12 px, rounded: the outline and a 1 px gap take 4 px. */
+	lv_obj_set_width(battery_fill, (percent * (BATTERY_BODY_W - 4) + 50) / 100);
+	lv_obj_set_style_bg_color(battery_fill,
+				  percent <= BATTERY_LOW_PERCENT ? COLOR_MARK : COLOR_CHARGE, 0);
+```
+
+`%%` is a literal `%` in a format string, since `%` starts a placeholder. The bar is `Math.round(percent * 12 / 100)`
+in integer maths: multiply first (dividing first would give 0 for anything under 100 %), and `+ 50` before `/ 100`
+rounds to the nearest pixel. Like in step 5's `update_date()`, the organisers' code above returns early while the
+percentage hasn't changed, so the label is only rewritten when the number changes.
+
+**4. Build** (first of the step: `-p`), **flash, screenshot, console:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 6 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 6 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-06
+mkdir -p $D/screenshots
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @sleep 3 @shot $D/screenshots/step06_battery.png
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python scripts/shell_send.py --boot 4 /dev/cu.usbmodem14201 app "device list"
+```
+
+Exit 0, no compiler warnings:
+
+```text
+           FLASH:      463760 B    8388352 B      5.53%
+     dram0_0_seg:      176736 B     399108 B     44.28%
+```
+
+Flash: "Wrote 463760 bytes at 0x00000000 in 2.9 seconds … Hash of data verified". (`@sleep 3` before the screenshot:
+the watch restarts when the port opens, and the gauge needs a moment before its first reading.)
+
+**5. Check it.** The console:
+
+```text
+owner:   Costi (step 6)
+display: on
+battery: 96%
+- max17048@36 (READY)
+  DT node labels: fuel_gauge
+- charger_inputs (READY)
+```
+
+The screenshot (`steps/step-06/screenshots/step06_battery.png` in the steps repo): right of the centre, a battery
+icon with a blue bar almost to the end, and "96%", the same value as the `app` command. The fuel gauge and the
+charger input are READY.
+
+**Not seen yet: the bolt.** The watch was on USB, but the charger's status pin said "not charging", so no bolt and
+no ", charging" in `app`. Most likely the charger had stopped because the battery is full: 96 % is the gauge's
+estimate, and a charger stops near full. To check later: unplug the watch until the battery drops a few percent,
+plug it back in, and the white bolt should appear in the icon (no console needed, it's on the screen).
+
+**Done**, except the bolt check. Bonus not done (the voltage in `app`, or a blinking icon below 10 %).
+
+**6. Bonus: the voltage in `app`, a blinking icon below 10 %, and a way to test it.** Both of the guide's ideas, and
+a shell command to check the second without draining the battery.
+
+**Voltage**, in `src/battery.c`: the same API as TODO 6.1, another property.
+
+```c
+/* Bonus: the same API, another property. The driver answers in microvolts. */
+int battery_read_voltage_mv(int *mv)
+{
+	union fuel_gauge_prop_val val;
+	int ret;
+
+	if (!gauge_ready) {
+		return -ENODEV;
+	}
+	ret = fuel_gauge_get_prop(gauge, FUEL_GAUGE_VOLTAGE, &val);
+	if (ret < 0) {
+		return ret;
+	}
+	*mv = val.voltage / 1000;
+	return 0;
+}
+```
+
+and in `cmd_app()` in `src/main.c`, printed as volts with three decimals. There is no `%f` worth using here (printing
+floats costs flash), so it's integer division and remainder: `4158 / 1000` = 4, `4158 % 1000` = 158, `%03d` pads it:
+
+```c
+	/* Bonus: the voltage, from the same fuel gauge API. */
+	int mv;
+
+	if (battery_read_voltage_mv(&mv) == 0) {
+		shell_print(sh, "voltage: %d.%03d V", mv / 1000, mv % 1000);
+	}
+```
+
+**Testing the low level without an empty battery**: a shell command in `battery.c`. `battery_test 7` makes
+`battery_read_percent()` answer 7 until `battery_test off`; `app` marks it "(test value)" so it can't be mistaken for
+a real reading.
+
+```c
+static atomic_t test_percent = ATOMIC_INIT(-1);
+...
+	if (atomic_get(&test_percent) >= 0) {
+		*percent = (uint8_t)atomic_get(&test_percent);
+		return 0;
+	}
+...
+SHELL_CMD_ARG_REGISTER(battery_test, NULL, "Pretend a battery level: <0-100|off>", cmd_battery_test,
+		       2, 0);
+```
+
+`atomic_t` because two threads touch the value: the shell thread writes it, the UI thread reads it. JS never needs
+this (one thread, no shared memory unless you ask for `SharedArrayBuffer` and `Atomics`, which is the same idea).
+`SHELL_CMD_ARG_REGISTER(..., 2, 0)`: exactly two words (the command and its argument), so `argv[1]` always exists.
+
+**Blink**, in `src/watchface.c`: the icon is kept in a static, and a third LVGL timer toggles its opacity every
+500 ms while the level is below 10 %:
+
+```c
+/* Bonus: below this level the icon blinks, once a second (WCAG: under 3 flashes/s). */
+#define BATTERY_BLINK_PERCENT   10
+#define BATTERY_BLINK_MS        500 /* half a blink: on 500 ms, off 500 ms */
+...
+static void blink_timer_cb(lv_timer_t *timer)
+{
+	ARG_UNUSED(timer);
+
+	if (shown_percent >= 0 && shown_percent < BATTERY_BLINK_PERCENT) {
+		lv_obj_set_style_opa(battery_icon,
+				     lv_obj_get_style_opa(battery_icon, 0) == LV_OPA_TRANSP
+					     ? LV_OPA_COVER
+					     : LV_OPA_TRANSP,
+				     0);
+	} else {
+		lv_obj_set_style_opa(battery_icon, LV_OPA_COVER, 0);
+	}
+}
+```
+
+Opacity rather than `LV_OBJ_FLAG_HIDDEN`, like `visibility: hidden` rather than `display: none`: the icon keeps its
+place in the row, so the number next to it doesn't jump left and right. In LVGL, `opa` isn't an inherited style, but
+drawing multiplies the opacity of every parent (`lv_obj_get_style_opa_recursive()`), so the outline, the bar and the
+bolt inside the icon fade with it, like CSS `opacity` on a parent.
+
+Accessibility:
+
+- Only the icon blinks; the number stays, so the level can always be read.
+- One flash per second, far below WCAG's limit of three flashes per second (2.3.1), and small: no seizure risk.
+- Low battery is told three ways: the number, the red bar, and the blink, so it doesn't rest on telling red from
+  blue. The organisers' blue `#008CFF` and red `#FF0000` are 6.2 : 1 and 5.3 : 1 on black, above the 3 : 1 that
+  WCAG asks of graphics.
+
+Build (no `-p`), flash, then the console and screenshots:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 6 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 6 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-06
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python scripts/shell_send.py --boot 4 /dev/cu.usbmodem14201 app "battery_test 7" app "battery_test 150" "battery_test off" app
+python3 -I scripts/logrun.py --dir $D/logs --step step-06-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 "battery_test 7" @sleep 11 @shot $D/screenshots/step06_low_on.png
+```
+
+Exit 0, no compiler warnings:
+
+```text
+           FLASH:      463996 B    8388352 B      5.53%
+     dram0_0_seg:      176736 B     399108 B     44.28%
+```
+
+Flash: "Wrote 463996 bytes at 0x00000000 in 2.5 seconds … Hash of data verified". The console:
+
+```text
+battery: 96%
+voltage: 4.158 V
+hacktor:~$ battery_test 7
+battery: pretending 7% (the watch face follows within 10 s)
+battery: 7% (test value)
+voltage: 4.158 V
+hacktor:~$ battery_test 150
+usage: battery_test <0-100|off>
+hacktor:~$ battery_test off
+battery: the fuel gauge again
+battery: 96%
+voltage: 4.160 V
+```
+
+4.16 V at 96 % fits a full lithium cell on USB (they top out at 4.2 V), which also fits the charger having stopped
+(point 5). The test value changes the percentage, not the voltage, which comes straight from the chip.
+
+Screenshots (`steps/step-06/screenshots/` in the steps repo): `step06_low_on.png` shows the icon with a 1 px red bar
+and "7%"; `step06_low_off.png` the other half of the blink, with the icon gone and "7%" in the same place.
+
+Catching the "off" half took a second try: my first three screenshots all showed the icon. The `shot` command
+blocks the UI thread while it dumps the screen, so shots taken at the same spacing kept landing on the same half of
+the blink. Different `@sleep`s between five shots gave two with the icon off and three with it on. **Bonus done.**
