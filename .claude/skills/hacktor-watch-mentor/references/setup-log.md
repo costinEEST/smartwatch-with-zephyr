@@ -1414,3 +1414,74 @@ build log goes in as a redacted copy (it had nothing to redact: no `local.conf` 
 python3 -I scripts/step.py share-logs 1
 cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1: official start (tag step-01), first build"
 ```
+
+**4. Flash it** (this replaced the factory firmware; it's in `backup/`, §15 g):
+
+```bash
+python3 -I scripts/step.py flash 1 /dev/cu.usbmodem14201
+```
+
+```text
+-- runners.esp32: Flashing esp32 chip on /dev/cu.usbmodem14201 (921600bps)
+Connected to ESP32-S3 on /dev/cu.usbmodem14201:
+Flash will be erased from 0x00000000 to 0x00023fff...
+Wrote 143472 bytes at 0x00000000 in 0.9 seconds (1295.8 kbit/s).
+Verifying written data...
+Hash of data verified.
+Hard resetting via RTS pin...
+```
+
+Only the first 144 KB were erased and written; the rest of the 8 MB still holds old factory data, which this firmware
+never reads.
+
+**5. Check the console.** miniterm needs a terminal, so for the record a short pyserial script (port opened with DTR
+and RTS off) sent the commands and printed the replies, through `logrun.py` into `step-01/logs/`. By hand, the same is
+`python3 -I scripts/step.py console 1 /dev/cu.usbmodem14201`, then type the commands. The output, colour codes
+removed (log `step-01/logs-shared/2026-12-12_113027_step-01_console.log`):
+
+```text
+ESP-ROM:esp32s3-20210327
+rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SHA-256 comparison failed:
+Calculated: 352540352837ad0917cba6f03d2f41c19e48061ebb2c70c714051b016a32468b
+Expected: 0000000090310000000000000000000000000000000000000000000000000000
+Attempting to boot anyway...
+I (soc_init): ESP Simple boot
+I (soc_init): chip revision: v0.2
+I (flash_init): SPI Flash Size : 8MB
+I (spi_flash): detected chip: gd
+*** Booting Zephyr OS build v4.4.0 ***
+
+Hacktor Watch, step 1. Owner: hacker
+hacktor:~$ kernel uptime
+Uptime: 3254 ms
+hacktor:~$ kernel thread list
+*0x3fc96760 shell_uart   priority 14   stack 4096, usage 1664 (40 %)
+ 0x3fc96680 logging      priority 14   stack 1024, usage  304 (29 %)
+ 0x3fc968d0 idle         priority 15   stack 1024, usage  208 (20 %)
+hacktor:~$ device list
+- clock (READY)
+- gpio@60004800 (READY)   DT node labels: gpio1
+- gpio@60004000 (READY)   DT node labels: gpio0
+- uart@60038000 (READY)   DT node labels: usb_serial
+- uart@60000000 (READY)   DT node labels: uart0
+hacktor:~$ hello
+hello: command not found
+```
+
+(Thread and device lines shortened; the full text is in the log.) What it shows:
+
+- **The toolchain works end to end**: the build from the Intel-Mac GCC 12 boots on the real watch.
+- `rst:0x15 (USB_UART_CHIP_RESET)` and `Uptime: 3254 ms`, 12 s after flashing: opening the port restarted the watch,
+  even with DTR and RTS off in pyserial. Handy here (the boot messages were captured), but expect a reset when
+  connecting.
+- `SHA-256 comparison failed … Attempting to boot anyway` is harmless: the ROM looks for a checksum that Zephyr's
+  "simple boot" image doesn't append (the build says "SHA256 digest is not appended").
+- Three threads: the shell (`*` = the one running the command), logging and idle. `main()` already returned, so it
+  has no thread any more; the shell keeps going.
+- Only five devices at this step: the console is `uart@60038000` = `usb_serial`, the chip's own USB. The display,
+  touch and sensors come with later steps.
+- `hello: command not found`: TODO 1.1 isn't done yet, as expected.
+
+The flash and console logs went into the steps repo as redacted copies (`share-logs` replaced the MAC in the flash
+log), commit "Step 1: flashed the unchanged firmware, console check".

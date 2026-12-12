@@ -34,6 +34,7 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - No `/dev/cu.usbmodem*` at all = a charge-only cable. Flashing fails or the port never appears = hold BOOT, press and release RESET, release BOOT, flash again (hardware.md → USB).
 - Each reset makes the port disappear and come back: an open console loses the connection, so reopen it (hardware.md → USB).
 - Open the console with `--dtr 0 --rts 0`, or connecting restarts the watch (§15 c).
+- At boot, `SHA-256 comparison failed … Attempting to boot anyway` is harmless: Zephyr's simple-boot image has no appended checksum. And opening the port with pyserial restarted the watch (`rst:0x15 USB_UART_CHIP_RESET`) even with DTR and RTS off (§24, step 1).
 - To keep what the console, a build or a flash printed, run it through `scripts/logrun.py LABEL -- COMMAND`: it saves to `~/zephyrproject/logs/` and `latest_LABEL.log` points to the newest. Read a saved log from its first error, not whole (§22).
 - `local.conf` (watch id, Wi-Fi, MQTT broker) doesn't exist until Saturday. Without it the firmware builds in offline mode with the radio off (§10).
 
