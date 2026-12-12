@@ -16,6 +16,7 @@ Usage (stdlib only):
     python3 -I scripts/emu.py --build DIR              # another build folder
     python3 -I scripts/emu.py --seconds 60 -- --inject-on 'hacktor:~$' --inject 'app\\r'
                                                        # scripted run, stops after 60 s
+    python3 -I scripts/emu.py --log                    # also save the output (scripts/logrun.py)
 Anything after `--` goes to esp-emu unchanged (see `esp-emu --help`).
 If the emulator ever keeps running: `podman stop hacktor-emu`.
 """
@@ -112,6 +113,13 @@ def main() -> None:
         help="folder holding the esp-emu binary",
     )
     p.add_argument(
+        "--log",
+        nargs="?",
+        const="emu",
+        metavar="LABEL",
+        help="also save the output to ~/zephyrproject/logs/ via logrun.py (label default: emu)",
+    )
+    p.add_argument(
         "extra", nargs=argparse.REMAINDER, help="after --: extra esp-emu arguments"
     )
     args = p.parse_args()
@@ -153,6 +161,9 @@ def main() -> None:
         "Starting esp-emu. Stop with Ctrl-C, or from another terminal: podman stop hacktor-emu",
         file=sys.stderr,
     )
+    if args.log:
+        logrun = Path(__file__).resolve().with_name("logrun.py")
+        cmd = [sys.executable, "-I", str(logrun), args.log, "--", *cmd]
     os.execvp(cmd[0], cmd)
 
 

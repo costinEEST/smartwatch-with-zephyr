@@ -65,6 +65,7 @@ DOCS = [
     *sorted((SKILL / "references").glob("*.md")),
     SKILL / "references" / "datasheets" / "README.md",
 ]
+RUNTIME = ("~/zephyrproject/logs/",)  # folders that appear only after a script runs
 PLACEHOLDER = re.compile(r"XXXX|<[^>]*>|…|\.\.\.|\$\{?(?!HOME\b)[A-Z_]+")
 BUILTINS = {"cd", "source", ".", "export", "echo", "printf", "set", "test", "[", "time", "true", "false", "exec"}  # fmt: skip
 # Tools whose subcommands and flags are checked against their own help.
@@ -531,6 +532,9 @@ def check_paths(prog: str, args: list[str], cwd: Path | None) -> list[str]:
     script = next((i for i, a in enumerate(args) if a.endswith("section.py")), None)
     if script is not None:
         args = args[: script + 2]
+    # logrun.py LABEL -- COMMAND, emu.py ... -- ESP-EMU ARGS: what follows -- is another program's
+    if prog.startswith("python") and "--" in args:
+        args = args[: args.index("--")]
     out = []
     for a in args:
         if (
@@ -540,6 +544,8 @@ def check_paths(prog: str, args: list[str], cwd: Path | None) -> list[str]:
             or a.startswith("/dev/")
         ):
             continue
+        if a.startswith(RUNTIME):
+            continue  # created by the first run, not by the setup
         if a.startswith(("~", "$HOME", "/Users")) or ("/" in a and cwd):
             p = expand(a, cwd)
             if p and not p.exists() and not any(ch in a for ch in "*?[{"):
