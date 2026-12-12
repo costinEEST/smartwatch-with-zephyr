@@ -2096,3 +2096,206 @@ The screenshot (`steps/step-03/screenshots/step03_bonus.png` in the steps repo):
 lines, and "Taps: 5" below it. The dot isn't in it (no finger on the screen at that moment); I checked the colours on
 the watch: orange on the left half, light blue on the right. **Bonus done.** Lesson for later steps: anything kept
 only in RAM is gone after every console connection, so check it with `@sleep` in the same session, or on the watch.
+
+### Step 4: The dial
+
+**1. Start the step** from my step 3, the first start with the `step.py` fix (`637babe`):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 4
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-04 from your step-03
+official changes step-03 -> step-04: 4 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: src/main.c
+TODOs of step 4:
+src/watchface.c:34:	 * TODO 4.1: from polar to screen coordinates.
+src/watchface.c:85:	 * TODO 4.2: draw the 60 minute marks around the edge.
+Build: step.py build 4 -p   (first build of a step: -p)
+```
+
+The fix works: `step-04/` has no `NOTES.md` and no `screenshots/` from step 3. "Their version won" in `main.c` is
+expected: the hello screen, the touch dot and my step 3 bonus (tap counter, two-colour dot) are gone, and `main()`
+calls `watchface_create()` instead. They stay in `step-03/`.
+
+What step 4 adds: `src/watchface.c` and `watchface.h` (the dial, with helpers `scaled()`, `place_polar()`,
+`create_dot()`, `create_label()`), the new file in `CMakeLists.txt`, and `HACKTOR_STEP` defaulting to 4 in
+`Kconfig`. `prj.conf` and `app.overlay` didn't change.
+
+The two TODOs, both in `watchface.c`:
+
+- **4.1, `place_polar()`:** turn an angle (degrees, clockwise from 12 o'clock) and a radius into `dx`, `dy` from the
+  centre: `dx = radius * sin(angle)`, `dy = -radius * cos(angle)` (minus, because screen y grows downwards), with
+  LVGL's integer `lv_trigo_sin()`/`lv_trigo_cos()` (results × 32768) and `scaled()` to get back to pixels. Then
+  `lv_obj_align(obj, LV_ALIGN_CENTER, dx, dy)`. Until then everything piles up in the centre.
+- **4.2, `create_dial()`:** 60 dots at `TICK_RADIUS` (115 px), 6° apart, `TICK_MAJOR` (9 px) every fifth minute
+  and `TICK_MINOR` (3 px) otherwise.
+
+**2. TODO 4.1** (`src/watchface.c`, `place_polar()`): from an angle and a radius to an offset from the centre.
+
+```c
+	/*
+	 * TODO 4.1 (done): from polar to screen coordinates. sin gives the part to
+	 * the right, cos the part up; screen y grows downwards, hence the minus.
+	 */
+	int32_t dx = scaled(radius, lv_trigo_sin(angle));
+	int32_t dy = -scaled(radius, lv_trigo_cos(angle));
+
+	lv_obj_align(obj, LV_ALIGN_CENTER, dx, dy);
+```
+
+In JS it would be `dx = Math.round(r * Math.sin(a * Math.PI / 180))`, and the same with `cos` and a minus for `dy`,
+because y grows downwards, as in CSS. Two differences on the watch: the angle is in whole degrees, not radians, and
+there is no floating point. `lv_trigo_sin(90)` returns 32767 (sin × 32768), and `scaled()` multiplies by the radius,
+adds half and shifts right by 15 bits (÷ 32768), which rounds to whole pixels. Angle 0 is 12 o'clock and grows
+clockwise, so sin and cos swap roles compared with school maths (0° on the right, counter-clockwise).
+`lv_obj_align(..., LV_ALIGN_CENTER, dx, dy)` is the same call as in my step 2 bonus: centre, then shift.
+
+I negate the result (`-scaled(...)`) instead of the radius (`scaled(-radius, ...)`): `scaled()` rounds half up, so
+negating its input would round 12 o'clock and 6 o'clock differently, by up to a pixel.
+
+**3. TODO 4.2** (`src/watchface.c`, `create_dial()`): sixty marks.
+
+```c
+	/* TODO 4.2 (done): 60 minute marks, 6 degrees apart; every fifth is an hour. */
+	for (int minute = 0; minute < 60; minute++) {
+		int32_t diameter = (minute % 5 == 0) ? TICK_MAJOR : TICK_MINOR;
+
+		place_polar(create_dot(screen, diameter, COLOR_FG), TICK_RADIUS, minute * 6);
+	}
+```
+
+`for (let minute = 0; minute < 60; minute++)` with `minute % 5 === 0 ? 9 : 3`: C reads the same here. 360° / 60 = 6°
+per minute. Each dot is a separate LVGL object, like 60 absolutely positioned `<div>`s with `border-radius: 50%`.
+
+**4. Build** (first of the step: `-p`), **flash, screenshot:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 4 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 4 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-04
+mkdir -p $D/screenshots
+python3 -I scripts/logrun.py --dir $D/logs --step step-04-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 app @shot $D/screenshots/step04_dial.png
+```
+
+Exit 0, no compiler warnings (only CMake's usual "Multiple sysroot candidates found"):
+
+```text
+           FLASH:      462736 B    8388352 B      5.52%
+     dram0_0_seg:      166792 B     399108 B     41.79%
+```
+
+Flash: "Wrote 462736 bytes at 0x00000000 in 2.5 seconds … Hash of data verified".
+
+The screenshot (`steps/step-04/screenshots/step04_dial.png` in the steps repo): a white ring of 60 dots near the edge,
+twelve of them bigger, and 12, 3, 6, 9 inside it in 24 px, with 12 at the top. **Done** (the guide: "the dial is on
+the watch, with 12 at the top"). Bonus not done (Roman numerals, coloured hour marks, lines instead of dots, or my
+name under the 12).
+
+**5. Bonus: orange hour lines and my name under the 12** (`src/watchface.c`). Of the guide's four ideas I did three
+(a colour for the hour marks, lines instead of dots, my name) and skipped Roman numerals on purpose: XII, III, VI, IX
+take longer to read than 12, 3, 6, 9, especially at a glance, with low vision or with dyslexia, and they are wider, so
+they would crowd the edge of a 240 px round screen.
+
+New constants at the top, next to the organisers' (the guide says that's where colours and sizes live):
+
+```c
+/* Bonus: the colours of step 2, both WCAG AAA on black (9.7:1 and 11.1:1). */
+#define COLOR_HOUR   lv_color_hex(0xFF9800)
+#define COLOR_NAME   lv_color_hex(0x5AC8FA)
+
+/* Bonus: the hour marks are short radial lines instead of big dots. */
+#define HOUR_LINE_INNER 105 /* from this distance from the centre ... */
+#define HOUR_LINE_OUTER 118 /* ... to this one */
+#define HOUR_LINE_WIDTH 4
+/* Bonus: my name under the 12, this many pixels above the centre. */
+#define NAME_OFFSET_Y   (-52)
+```
+
+A helper for one radial line:
+
+```c
+static void create_radial_line(lv_obj_t *parent, lv_point_precise_t points[2], int32_t inner,
+			       int32_t outer, int32_t angle)
+{
+	int32_t centre = lv_display_get_horizontal_resolution(NULL) / 2;
+	int32_t sin_a = lv_trigo_sin(angle);
+	int32_t cos_a = lv_trigo_cos(angle);
+	lv_obj_t *line = lv_line_create(parent);
+
+	/* Screen coordinates; the line object sits at (0, 0), so they need no shifting. */
+	points[0].x = centre + scaled(inner, sin_a);
+	points[0].y = centre - scaled(inner, cos_a);
+	points[1].x = centre + scaled(outer, sin_a);
+	points[1].y = centre - scaled(outer, cos_a);
+	lv_line_set_points(line, points, 2);
+
+	lv_obj_set_style_line_width(line, HOUR_LINE_WIDTH, 0);
+	lv_obj_set_style_line_color(line, COLOR_HOUR, 0);
+	lv_obj_set_style_line_rounded(line, true, 0);
+	lv_obj_set_pos(line, 0, 0);
+}
+```
+
+and in `create_dial()`, hours get a line, the other minutes keep their dot, and the name goes under the 12:
+
+```c
+	/* static: the points must live as long as the lines (see create_radial_line). */
+	static lv_point_precise_t hour_lines[12][2];
+
+	/* TODO 4.2 (done): 60 minute marks, 6 degrees apart; every fifth is an hour. */
+	for (int minute = 0; minute < 60; minute++) {
+		if (minute % 5 == 0) {
+			/* Bonus: an orange line instead of a big white dot. */
+			create_radial_line(screen, hour_lines[minute / 5], HOUR_LINE_INNER,
+					   HOUR_LINE_OUTER, minute * 6);
+			continue;
+		}
+		place_polar(create_dot(screen, TICK_MINOR, COLOR_FG), TICK_RADIUS, minute * 6);
+	}
+	...
+	/* Bonus: my name under the 12. */
+	lv_obj_align(create_label(screen, &lv_font_montserrat_24, COLOR_NAME, CONFIG_HACKTOR_OWNER),
+		     LV_ALIGN_CENTER, 0, NAME_OFFSET_Y);
+```
+
+The one trap, and the biggest difference from JS: **`lv_line_set_points()` keeps a pointer to the array, it doesn't
+copy it.** In JS an array lives as long as something refers to it; in C a local array disappears when the function
+returns, and the line would then draw from whatever reuses that memory. So the 12 pairs of points are `static`: one
+block of memory for the whole run of the program (24 points × 8 bytes = the 192 bytes `dram0_0_seg` grew by). The
+line itself is like an SVG `<line x1 y1 x2 y2 stroke-linecap="round">` inside an `<svg>` the size of the screen,
+which is why its points are screen coordinates and the object sits at (0, 0). `CONFIG_LV_USE_LINE=y` was already in
+`prj.conf`.
+
+Accessibility, as in steps 2 and 3: orange and light blue are 9.7 : 1 and 11.1 : 1 on black (WCAG AAA) and stay
+distinguishable with red-green colour blindness. The hour marks don't rely on colour: they are also a different
+shape (13 px lines against 3 px dots). The name is 24 px, the size the step 2 check settled on.
+
+Build (no `-p`), flash, screenshot:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 4 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 4 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-04
+python3 -I scripts/logrun.py --dir $D/logs --step step-04-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @shot $D/screenshots/step04_bonus.png
+```
+
+Exit 0, no compiler warnings:
+
+```text
+           FLASH:      462736 B    8388352 B      5.52%
+     dram0_0_seg:      166984 B     399108 B     41.84%
+```
+
+Flash: "Wrote 462736 bytes at 0x00000000 in 2.5 seconds … Hash of data verified". The image is the same size to the
+byte as without the bonus, probably alignment padding; the screenshot shows the new code is running.
+
+The screenshot (`steps/step-04/screenshots/step04_bonus.png` in the steps repo): twelve orange radial lines at the
+hours, white minute dots between them, 12, 3, 6, 9 in white, and "Costi" in light blue under the 12. **Bonus done.**
