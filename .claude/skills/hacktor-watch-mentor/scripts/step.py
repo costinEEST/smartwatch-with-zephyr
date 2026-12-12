@@ -207,6 +207,7 @@ def changes(p: Paths, old: str, new: str) -> list[tuple[str, str, bool]]:
 def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
     """Apply the official changes OLD -> NEW to DEST, keeping the learner's own edits."""
     updated, merged, theirs_won, kept, missing = [], [], [], [], []
+    partly_yours = []  # their version won some hunks, but other edits of yours are still there
     with tempfile.TemporaryDirectory() as tmp:
         base_f, theirs_f = Path(tmp) / "base", Path(tmp) / "theirs"
         for status, path, binary in changes(p, old, new):
@@ -268,6 +269,8 @@ def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
                     check=True,
                 )
                 theirs_won.append(path)
+                if mine.read_bytes() != theirs:
+                    partly_yours.append(path)
             else:
                 mine.write_bytes(trial.stdout)
                 merged.append(path)
@@ -284,6 +287,15 @@ def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
     ]:
         if paths:
             print(f"  {title}: {', '.join(paths)}")
+    for path in partly_yours:
+        official = f"git -C {p.workshop} show {new}:{path}"
+        print(
+            f"  WARNING: {path} is part yours, part theirs. Their version won where you both changed lines,"
+            " but your other edits there were kept, and they may no longer build or fit (for example code"
+            " whose #defines were in a part where theirs won). Compare it with the official file:\n"
+            f"    {official} | diff - {dest / path}\n"
+            f"  and to take the official file whole:\n    {official} > {dest / path}"
+        )
     for path in missing:
         print(
             f"  CONFLICT: you removed or renamed {path}, and the organisers changed it in {new}. Their changes"

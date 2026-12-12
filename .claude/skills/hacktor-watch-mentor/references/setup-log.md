@@ -1321,7 +1321,10 @@ file by file:
 - a file you didn't touch: the official new version;
 - a file you changed, on other lines than they did: both changes, merged (`git merge-file`);
 - the same lines changed by both (typically your solution of a TODO vs their official one): their version wins
-  there, as with the guide's `git merge -X theirs`. It lists those files, so you can compare with your previous step;
+  there, as with the guide's `git merge -X theirs`. It lists those files, so you can compare with your previous step.
+  If your other edits in such a file were kept (a bonus that added new code), the result is part yours, part theirs
+  and may not build: it gets a WARNING with the commands to compare it with the official file or take that whole
+  (§24, Step 5, point 1);
 - your own new files come along;
 - `local.conf` is checked against the new step's `local.conf.example`: a setting the step doesn't know yet (it would
   stop the build) gets a WARNING, and new ones to copy in (step 10: watch id, Wi-Fi, broker) get a note;
