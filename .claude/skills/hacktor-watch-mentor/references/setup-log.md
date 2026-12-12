@@ -3130,3 +3130,224 @@ real distance.
 
 The JS view: a reset fired right after `start()` of something asynchronous, before it's actually running, and
 silently lost; the fix is to wait for "ready", here crudely with a fixed wait instead of an event.
+
+### Step 8: Sleep and wake
+
+**1. Start the step** from my step 7:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 8
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-08 from your step-07
+official changes step-07 -> step-08: 5 files taken as they are, 1 merged with yours
+  merged with your edits: src/main.c
+  you and the organisers changed the same lines; their version won there: src/imu.c, src/imu.h
+  WARNING: src/imu.c is part yours, part theirs. [...]
+TODOs of step 8:
+src/power.c:37:	 * TODO 8.1: decide whether this event should wake the display.
+src/power.c:120:		 * TODO 8.2: the display is on, and left_ms says for how long.
+Build: step.py build 8 -p   (first build of a step: -p)
+```
+
+Comparing each file with the official one (`git show step-08:src/<file> | diff - steps/step-08/src/<file>`):
+
+- `imu.c`: my step 7 fix (`k_msleep(100)` before the start-up reset) is still there, on top of their new wake-up
+  code. Fine.
+- `main.c`, `watchface.c`, `battery.c`, `battery.h`: my bonuses of steps 5-7, whole.
+- **`imu.h`: no warning, and that's the trap.** The organisers added their two new functions on exactly the lines
+  where my step 7 bonus had put `STEP_LENGTH_CM` and `imu_steps_to_m()`. Theirs won, and nothing of mine was left in
+  the file, so `step.py` saw "same as theirs" and stayed quiet. But `main.c` and `watchface.c` still call
+  `imu_steps_to_m()`: the build would have failed with an implicit declaration. A warning covers "part yours, part
+  theirs"; it doesn't cover "all yours lost".
+
+I put the block back at the end of `imu.h`, before `#endif`. A first build, before the TODOs:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 8 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0, no warnings (`FLASH: 465076 B`).
+
+What step 8 adds:
+
+- `app.overlay`: the IMU's two interrupt lines (GPIO 17 and 14) as extra "buttons" that send `INPUT_KEY_WAKEUP`.
+- `src/imu.c`: the IMU's wake-up interrupt, fired by a wrist movement over a threshold (`WAKE_UP_THS`, default 6 ×
+  31 mg), with a 2 s cooldown, and `imu_set_wake_threshold()`.
+- `src/power.c` (new): decides when the display is on; `main()` now ends in `power_run()`, which never returns.
+
+Two threads now: Zephyr's input thread calls `input_cb()` for every button, touch and IMU event, and must be quick;
+the main thread runs the power loop, asleep most of the time. They meet at a semaphore: `k_sem_take()` sleeps until
+another thread calls `k_sem_give()` or a timeout runs out. The nearest JS picture: `await` on a promise that an event
+handler resolves, raced against a `setTimeout`, except that a sleeping thread really uses no processor time.
+
+The two TODOs, both in `power.c`:
+
+- **8.1, `input_cb()`:** set a flag for the kind of input (`wake_pending` for BOOT and touch, `imu_irq_pending` for
+  the IMU, which the loop must question over I2C before trusting it) and give the semaphore.
+- **8.2, `power_run()`:** with the display on, switch it off when the 30 s are up, or else wait on the semaphore for
+  the time left and restart the 30 s after a real input.
+
+**2. TODO 8.1** (`src/power.c`, `input_cb()`): notice the user.
+
+```c
+	switch (evt->code) {
+	case INPUT_KEY_0:     /* the BOOT button */
+	case INPUT_BTN_TOUCH: /* a finger on the screen */
+		atomic_set(&wake_pending, 1);
+		break;
+	case INPUT_KEY_WAKEUP: /* the IMU interrupt lines */
+		atomic_set(&imu_irq_pending, 1);
+		break;
+	default:
+		return;
+	}
+	k_sem_give(&wake_sem);
+```
+
+Like a DOM event handler that only records what happened and schedules the work: it runs on Zephyr's input thread,
+so it must be quick. The IMU gets its own flag because the power loop has to ask the chip over I2C (too slow for the
+callback) whether it's a new wrist movement or a repeat within the 2 s cooldown. Two `case` labels in a row share
+one body, as in JS.
+
+**3. TODO 8.2** (`src/power.c`, `power_run()`): wait, with a deadline.
+
+```c
+		if (left_ms <= 0) {
+			display_sleep();
+			continue;
+		}
+		if (k_sem_take(&wake_sem, K_MSEC(left_ms)) == 0 && wake_requested()) {
+			stay_awake_for(DISPLAY_TIMEOUT_MS);
+		}
+```
+
+`k_sem_take(..., K_MSEC(left_ms))` is `Promise.race([inputEvent, timeout(left_ms)])`, with 0 for "the input won".
+When the time runs out the loop comes round again with `left_ms <= 0` and switches the display off; after an input
+that isn't a real wake (an IMU repeat), it just waits for what's left.
+
+**4. Build, flash, timeout:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 8 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 8 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-08
+python3 -I scripts/logrun.py --dir $D/logs --step step-08-dirty console -- python scripts/shell_send.py --boot 5 --wait 20 /dev/cu.usbmodem14201 "kernel uptime" app "kernel uptime" app "kernel uptime" app
+```
+
+No compiler warnings (`FLASH: 465076 B`, `dram0_0_seg: 176944 B`, 44.33 %). The watch lay untouched on the desk;
+typing at the console isn't an input event, so it doesn't wake the display:
+
+```text
+imu: LSM6DSL ready (WHO_AM_I 0x00)
+Uptime: 5076 ms
+display: on
+Uptime: 45296 ms
+display: off
+Uptime: 85446 ms
+display: off
+```
+
+On at 5 s, off at 45 s: the 30 s timeout works.
+
+**5. A misleading log line, and the three ways back.** `WHO_AM_I 0x00`, after 0x6a all through step 7? The check
+itself still runs and passes (my TODO 7.1, replaced by the organisers' own version of it). But their new
+step 8 code reads `WAKE_UP_SRC` into the same `id` variable, to clear a pending interrupt, and then the "ready" line
+prints `id`: the wake-up source under the name `WHO_AM_I`. Fix: the read goes into its own `wake_src` variable, with
+a comment. After it:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 8 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 8 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-08
+python3 -I scripts/logrun.py --dir $D/logs --step step-08-dirty console -- python scripts/shell_send.py --boot 5 /dev/cu.usbmodem14201 app
+```
+
+```text
+imu: LSM6DSL ready (WHO_AM_I 0x6a)
+display: on
+```
+
+Then, without the console (it would restart the watch), each way back, letting the display go dark in between:
+**BOOT, a touch and raising the wrist each brought the display back.** Done (the guide: "the display goes dark 30
+seconds after you last touched the watch, and each of the three ways brings it back"). No screenshots: a dark
+display has nothing to show, and taking one over the console restarts the watch.
+
+**6. Bonus: a `wake_threshold` command, and two wrong fixes undone.** The guide's idea: a shell command to try
+wake thresholds without reflashing.
+
+- `src/imu.c`/`imu.h`: `imu_get_wake_threshold()` reads the value back from the chip (bits 5..0 of `WAKE_UP_THS`),
+  and two counters (`atomic_t`: the main thread writes, the shell reads) count every IMU interrupt ("movements") and
+  the ones that woke the display (not within the 2 s cooldown), whether the display was on or off.
+- `src/main.c`: `wake_threshold` shows the value and the counters; `wake_threshold 12` sets it until the next
+  restart. `strtol()` with an end pointer, so `12x` is refused along with 0 and 64. One step is 31.25 mg (1/64 of
+  the ±2 g range), printed as whole milligrams.
+
+```text
+wake_threshold
+wake threshold: 6 (187 mg)
+since start-up: 0 movements, 0 wakes
+wake_threshold 0
+usage: wake_threshold [1-63]
+wake_threshold 64
+usage: wake_threshold [1-63]
+wake_threshold 12x
+usage: wake_threshold [1-63]
+wake_threshold 12
+wake threshold: 12 (375 mg)
+since start-up: 0 movements, 0 wakes
+```
+
+**The wrong turns.** A first tuning run, four thresholds for 30 s each, counted 0 movements everywhere, even at 2
+(62 mg): I was moving the watch slowly. The wake-up detector doesn't see position, only change, and by default it
+compares neighbouring samples, 10 ms apart: a slow movement barely changes anything in 10 ms. A rerun with brisk
+movements still counted few, and I went looking for a bug:
+
+1. Theory: the IMU pulse is shorter than the 30 ms after which `gpio-keys` looks at the pin again (its debounce), so
+   most pulses vanish. "Fix": latched interrupts (`TAP_CFG` bit 0, `LIR`). Afterwards raising the wrist didn't wake
+   the display at all.
+2. Theory: neighbouring samples only catch jolts. "Fix": wake-up on a high-pass filter at ~0.26 Hz (`TAP_CFG` bit 4,
+   `SLOPE_FDS`, and `CTRL8_XL` = 0x60). Afterwards even shaking didn't wake it, although the registers read exactly
+   what I had written and nothing was stuck (both interrupt pins low, `WAKE_UP_SRC` 0).
+
+Then a measurement instead of a third theory: one console session, the same movement throughout (a brisk raise or a
+shake every 2-3 s), and the three settings switched by writing the registers from the shell, no reflashing:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-08
+B="i2c@60027000 0x6a"
+W=wake_threshold
+python3 -I scripts/logrun.py --dir $D/logs --step step-08-dirty console -- python scripts/shell_send.py --boot 15 --wait 5 /dev/cu.usbmodem14201 $W $W $W $W $W "i2c write_byte $B 0x17 0x00" "i2c write_byte $B 0x58 0x81" $W $W $W $W $W "i2c write_byte $B 0x58 0x80" $W $W $W $W $W
+```
+
+Movements counted in about 25 s each: high-pass filter **0**, neighbouring samples latched **6**, the organisers'
+original (unlatched, `TAP_CFG` 0x80) **16**. The original was best; both my theories were wrong, or at least their
+fixes were. I took both out: `imu.c` is the official file plus the bonus and the two earlier fixes (step 7's start-up
+wait, point 5's `wake_src`). The lesson, the third time in two steps: when a test disagrees with a theory, measure
+the alternatives side by side before changing code. The shell's `i2c write_byte` made that a one-minute test.
+
+**Tuning, on the original settings** (thresholds 3, 6, 12, 20, about 20 s each, same movement):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-08
+W=wake_threshold
+python3 -I scripts/logrun.py --dir $D/logs --step step-08-dirty console -- python scripts/shell_send.py --boot 15 --wait 5 /dev/cu.usbmodem14201 "$W 3" $W $W $W "$W 6" $W $W $W "$W 12" $W $W $W "$W 20" $W $W $W $W
+```
+
+Movements: 3 → 8, 6 → 14, 12 → 0, 20 → 0. Up to 6 brisk raises and shakes register; from 12 nothing does (they came
+last in the run, so a tiring arm may play a part). The organisers' 6 sits at the top of the useful range: kept.
+
+Build: no warnings, `FLASH: 465312 B`, `dram0_0_seg: 176952 B` (44.34 %).
