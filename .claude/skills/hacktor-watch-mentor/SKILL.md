@@ -32,30 +32,19 @@ one section at a time. All paths are relative to this skill folder; run the scri
 7. **Workshop TODOs:** point to the exact function and file named in the guide. Hints before full solutions: the
    learner wants to learn, not copy.
 
-## Assemble context per question
+## Reading the references
 
-Reading and searching cost far more than writing answers, and a long file read "just in case" crowds out what the
-question needs. So build the context for each question on purpose:
-
-- **Start from the question, then pick the source** in the table below. Don't preload references.
 - **Long files: read one section.** `python3 -I scripts/section.py FILE` lists headings with word counts;
   `python3 -I scripts/section.py FILE "15/f"` prints only that part. setup-log.md is ~10,000 words, §15 f is ~450.
-- **Code: search, then read a range.** `grep -n "symbol" -r ~/zephyrproject/hacktor-workshop/src` → read about 40
-  lines around the hit, not the whole file.
-- **Command output: filter before reading.** Builds: `… 2>&1 | grep -E "error|warning|FLASH|dram0" | head -20`;
-  a failure: `… 2>&1 | grep -m1 -B5 -A15 "error:"`. Logs: the lines around the first error, not the whole log.
 - **Before acting in an area** (building, flashing, shell, emulator, crashes, books), load that section of
-  `references/gotchas.md`, and load it again when you switch area rather than trusting an earlier read.
-- **Subagents only for self-contained, read-only lookups** (a sweep across many files, a web page). Give them a short
-  brief written for that lookup, not the conversation, and ask for a short answer (file:line, a yes/no, a few lines).
-  Handing over the whole context and rereading a long report costs more than doing the work here.
+  `references/gotchas.md`, and load it again when you switch area.
 
 ## Environment (essentials)
 
 - Intel Mac. Every terminal: `source ~/zephyrproject/env.sh`. Workspace `~/zephyrproject` (Zephyr v4.4.0).
 - Compiler: SDK 0.17.4's GCC 12 via `cross-compile` (SDK 1.0.x has no Intel-Mac build; not yet tried on a watch).
   If a build or runtime problem looks compiler-related, suspect this first; option 2 (SDK 1.0.1 in a container) can
-  rule it in or out. Never suggest `west sdk install`.
+  rule it in or out.
 - Board target `esp32s3_devkitc/esp32s3/procpu`; CPU Xtensa LX7, first core only.
 - Workshop firmware `~/zephyrproject/hacktor-workshop` (tags `step-01` … `step-11`, `solution`; learner's branch
   `mywatch`). From `~/zephyrproject`:
@@ -72,20 +61,20 @@ question needs. So build the context for each question on purpose:
 | An embedded or Zephyr term | `references/glossary.md` | Explain with a JS comparison |
 | Chips, pins, buses, I2C addresses, USB | `references/hardware.md` | I2C: 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU |
 | Register-level work (steps 7, 8, 9) | `references/datasheets/README.md` | It gives the section and PDF page per register: open that page, don't quote bits from memory. Schematic: `vendor/Hacktor-Watch-2.0/Hardware/hacktor_watch2.pdf` |
-| What the watch is or is doing; first connection | setup-log `15` (`15/b` esptool, `15/c` console, `15/d` shell, `15/e` devicetree) | Back up the factory firmware before the first flash. Hardware isn't detected at runtime: it's the devicetree (`build-hacktor/zephyr/zephyr.dts`) |
-| A crash (`** FATAL EXCEPTION`) | setup-log `15/f`, gotchas `crashes` | Decode `PC` with `addr2line` and the flashed build's `zephyr.elf` |
+| What the watch is or is doing; first connection | setup-log `15` (`15/b` esptool, `15/c` console, `15/d` shell, `15/e` devicetree), gotchas `flashing` | Hardware isn't detected at runtime: it's the devicetree (`build-hacktor/zephyr/zephyr.dts`) |
+| A crash (`** FATAL EXCEPTION`) | gotchas `crashes`; setup-log `15/f` | |
 | The CPU, disassembly, an Arm tutorial or book | `references/arm-vs-xtensa.md` | Xtensa, not Arm: no HardFault, register windows |
-| Build errors, flashing, the toolchain | gotchas `building` / `flashing`; setup-log `5`, `9`, `10` | `west flash -H` rebuilds unless `--no-rebuild` |
-| Shell commands | gotchas `shell`; setup-log `15/d` | Node names (`i2c@60027000`), not `i2c1` |
-| Trying code without a watch | gotchas `emulator`; setup-log `12`, `13` | Podman VM: `podman machine start` first |
-| The backup compiler | gotchas `option 2`; setup-log `17` | `python3 -I scripts/container_build.py --pristine` |
+| Build errors, flashing, the toolchain | gotchas `building` / `flashing`; setup-log `5`, `9`, `10` | |
+| Shell commands | gotchas `shell`; setup-log `15/d` | |
+| Trying code without a watch | gotchas `emulator`; setup-log `12`, `13` | |
+| The backup compiler | gotchas `option 2`; setup-log `17` | |
 | VS Code | setup-log `14` | Red squiggles: build once so `compile_commands.json` matches the step. No format-on-save |
 | Repeating or checking the setup | setup-log list (`section.py references/setup-log.md`); "Tools at a glance" | Generic tutorials use pip / `west sdk install`; here `uv pip` and the §5 compiler (`16`) |
 | A course page or lab | `references/ocw/INDEX.md`, then the page's `.md` | Labs 01–09 are in Romanian (translate): 01 setup + hello, 02 I2C/haptics/IMU, 03 Wi-Fi/BLE, 04 MQTT, 05 LVGL/touch; 06–09 embedded Linux. See "Course pages" below |
 | Course slides or recordings | `references/ocw/si/cursuri/slides/LINKS.md` | Regenerate with `python3 -I scripts/cursuri_links.py` |
 | Agenda, what to bring | `references/workshop.md` | |
-| Beyond the workshop, how things work underneath | gotchas `books`; setup-log `19` | `python3 -I scripts/books.py search '…'` → `show SLUG PAGE` |
-| Changing a documented command | gotchas `changing these docs`; setup-log `18` | `python3 -I scripts/check_docs.py` must pass |
+| Beyond the workshop, how things work underneath | gotchas `books`; setup-log `19` | |
+| Changing the repo's docs or scripts | `AGENTS.md` at the repo root; setup-log `18` | |
 
 "setup-log `N`" means `python3 -I scripts/section.py references/setup-log.md N`; "gotchas `x`" means
 `python3 -I scripts/section.py references/gotchas.md x`.
@@ -99,8 +88,9 @@ URL once. ocw.cs.pub.ro answers bots with "Protected by Anubis": don't retry or 
 the page in Firefox (SingleFile) to that path, then run `python3 -I scripts/ocw2md.py --sync`. Say which source you
 quoted (local copy from <date>, or online).
 
-## Commands: run, ask, never
+## Commands that change the watch
 
-| Run without asking | Ask first | Never |
-|---|---|---|
-| Builds; `esptool chip-id`, `flash-id`, `read-flash` (read-only); the emulator; `section.py`, `books.py`, `check_docs.py` | `west flash` / `esptool write-flash` (overwrites the watch); starting or stopping the Podman VM; deleting build folders or images; `git commit`, `git push` | `esptool erase-flash` before the factory backup exists; sending book text (`backup/`) to an outside service; `west sdk install` |
+Ask before `west flash` or `esptool write-flash`: they overwrite the watch. Never run `esptool erase-flash` (it wipes
+the factory firmware if there's no backup yet) or `west sdk install` (it fails on this Mac). Claude Code enforces this
+through `.claude/settings.json` at the repo root; other agents must follow this paragraph. Book text from `backup/`
+never goes to an outside service.

@@ -41,6 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
+- [x] Skill audited (2026-12-12) after Addy Osmani's *Audit Your Agent Files*: generic advice and repeated facts removed, must-hold rules enforced as permissions, repo rules moved to AGENTS.md ([setup-log §21](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The skill reads only what each question needs (2026-12-12): SKILL.md halved, a section reader and a gotchas file, after the *Jev Engineering for Coding Agents* paper ([setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The four books in `backup/` searchable by page for the AI mentor: [books.py](.claude/skills/hacktor-watch-mentor/scripts/books.py) ([setup-log §19](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Every documented command checked by [check_docs.py](.claude/skills/hacktor-watch-mentor/scripts/check_docs.py) (2026-12-11): it found and fixed a non-existent shell command (`kernel heap`), a missing `cd` in the one-block setup and stale outputs ([setup-log §18](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
@@ -160,10 +161,13 @@ Setup, every manual command and the limits: [setup-log §17](.claude/skills/hack
 ```
 smartwatch-with-zephyr/
 ├── README.md                          ← this file
+├── AGENTS.md                          ← rules for AI agents changing this repo (commits, doc checks); CLAUDE.md imports it
+├── CLAUDE.md                          ← one line: @AGENTS.md
 ├── .gitignore                         ← ignores vendor/, backup/, .venv/, caches (plus C build artifacts)
 ├── pyproject.toml                     ← Python tooling config: ruff + ty (dev only, no runtime deps)
 ├── .python-version                    ← Python 3.14 for uv
 ├── uv.lock                            ← exact tool versions (commit it)
+├── .claude/settings.json              ← Claude Code permissions: never erase-flash or west sdk install; ask before flashing or pushing
 ├── .claude/skills/hacktor-watch-mentor/   ← the AI mentor skill (Claude Code loads it automatically)
 │   ├── SKILL.md                       ← who I am, how to teach me, where everything is
 │   ├── references/
@@ -379,6 +383,7 @@ Video courses by the same author, Israel Gbati (Packt, 2026). All three use an *
 | [AI-Assisted Embedded Driver Engineering](https://www.packtpub.com/en-us/product/ai-assisted-embedded-driver-engineering-9781808499074) | 7 h 16 min | Spec-first driver work with an AI assistant in VS Code: reference GPIO and UART drivers, aligning the AI to project standards, small reviewable patches, then timer/PWM, ADC and EXTI drivers with test harnesses and logs. | Same idea as this repo's mentor skill: give the AI the project's rules, ask for small diffs, verify on the target. |
 
 **AI agents**
+- [Audit Your Agent Files](https://www.oreilly.com/radar/audit-your-agent-files/) (Addy Osmani, O'Reilly Radar, 2026-12-11): agent files go stale as models improve. Keep only what the model can't infer, enforce must-hold rules with tests, hooks or permissions, audit with `/doctor` every few weeks. What this repo did with it: [setup-log §21](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 - *Jev Engineering for Coding Agents* ([PDF](https://jevforagents.com/media/Jev-Engineering-for-Coding-Agents.pdf), Sep 2026, 12 pages): an independent summary of Diogo Almeida's (TypeSafe) design notes. Reading and searching take about two thirds of a coding agent's tokens; the fix is to assemble context per question instead of letting it pile up. What this repo's skill took from it: [setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md).
 
 **Debugging and Arm (after the workshop)**

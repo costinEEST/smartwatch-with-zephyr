@@ -1086,6 +1086,9 @@ passages or whole listings into answers or into this repo. The book's own code s
 
 ## 20. Keeping the AI's context small: what we took from the Jev paper (2026-12-12)
 
+> Partly revised the same day by §21: the generic reading advice and the commands table described below were cut
+> or moved after an audit.
+
 *Jev Engineering for Coding Agents* ([PDF](https://jevforagents.com/media/Jev-Engineering-for-Coding-Agents.pdf),
 Sep 2026, 12 pages) is an independent summary of design notes by Diogo Almeida (TypeSafe) about how coding agents
 spend tokens. Its estimate for a typical session: reading files about 35%, searching about 14%, command output about
@@ -1125,3 +1128,37 @@ whole setup log, since SKILL.md pointed to "§15" with no way to read just that 
 |---|---|---|
 | "How do I read this crash?" | SKILL.md 2,475 + setup-log.md 9,714 = 12,189 | SKILL.md ~1,360 + §15 f 443 = ~1,800 |
 | "Flashing fails" | SKILL.md 2,475 + setup-log.md 9,714 = 12,189 | SKILL.md ~1,360 + gotchas → flashing 159 + hardware.md 809 = ~2,330 |
+
+---
+
+## 21. Auditing the skill: what still earns its place (2026-12-12)
+
+Addy Osmani's [Audit Your Agent Files](https://www.oreilly.com/radar/audit-your-agent-files/) (O'Reilly Radar,
+2026-12-11) asks a different question from the Jev paper (§20). Jev is about what to load for one question; Osmani is
+about whether an instruction should exist at all, since agent files go stale as models and agent programs improve.
+His evidence: context files didn't make agents more correct across 288 runs, but did make them work more efficiently
+(for example, running targeted tests after being told the full suite is slow). So keep only what the model can't
+infer (the right checks, expensive commands, what must stay untouched, unusual conventions) and turn rules that must
+always hold into a test, hook or permission instead of prose.
+
+What the audit found and changed:
+
+| Finding | Change |
+|---|---|
+| §20 added generic advice that Claude Code and Codex already follow (search then read a range, when to use subagents, filter output) | SKILL.md's "Assemble context per question" became "Reading the references": only `section.py` and the gotchas rule, which are specific to this repo. The build-output filter stays in gotchas → building |
+| The same fact in several files: `west sdk install` 3 times, I2C addresses in 3 files, `env.sh`, `uv pip`, `-H` rebuild, Podman start in 2 | One home per fact. Environment stays in SKILL.md; gotchas.md keeps only traps SKILL.md doesn't state; the "Load when" table's key-fact cells that repeated gotchas are empty |
+| The run / ask / never table was prose that nothing enforced | `.claude/settings.json` at the repo root: **deny** `esptool … erase-flash` and `west sdk install`; **ask** before `west flash`, `esptool … write-flash` and `git push`. SKILL.md keeps one short paragraph for agents that don't read that file (Codex) |
+| Repo rules (doc checker must pass, commit only when asked) lived in the mentor skill, which loads for Zephyr questions, not when editing the repo | `AGENTS.md` at the repo root (Codex reads it), and `CLAUDE.md` containing `@AGENTS.md` (Claude Code imports it) |
+
+Sizes: SKILL.md 2,475 words (before §20) → 1,361 (§20) → 1,130; gotchas.md 1,018 → 907.
+
+The permission rules use Claude Code's `*` wildcard. If you really need to erase the flash (after the factory backup
+in §15 b exists), run the command yourself in a terminal.
+
+Left for later:
+- **Facts dated by the workshop.** "Preparing for Saturday", "`local.conf` doesn't exist until Saturday", "Stay on
+  v4.4.0 until after the workshop", §9 "not yet tested". Update them once the real watch has been flashed.
+- **A removal test** (the article's suggestion): ask a few typical questions (a crash, flashing fails, TODO 7.1) with
+  and without the skill and compare the answers.
+- **Your own setup**, outside this repo: run `/doctor` inside a `claude` session (not `claude doctor` in the shell,
+  which only checks the install). It reviews unused skills, MCP servers and an over-long CLAUDE.md.

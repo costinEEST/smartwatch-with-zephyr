@@ -1,6 +1,6 @@
 # Gotchas, by situation
 
-Known traps on this setup, each learned the hard way or checked by `scripts/check_docs.py`. **Don't read this whole
+Known traps on this setup that SKILL.md doesn't already state, each learned the hard way or checked by `scripts/check_docs.py`. **Don't read this whole
 file:** before working in one of these situations, load just its section, and load it again when you switch:
 
 ```bash
@@ -13,12 +13,9 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 
 ## Building
 
-- Every new terminal needs `source ~/zephyrproject/env.sh` first (venv, `ZEPHYR_BASE`, compiler variables). VS Code's terminals already do it (§7, §14).
-- The compiler is SDK 0.17.4's GCC 12 through `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile`, because SDK 1.0.x has no Intel-Mac build. Don't suggest `west sdk install`: it fails here (§5, §10).
 - Add `-p` (pristine, build from scratch) the first time after creating `local.conf` and every time you move to another step with git; otherwise leave it out, a normal build takes seconds (hacktor.md → "How the steps work").
 - `dram0` (internal data RAM) is at 83% in the `solution` build, and one full 240×240 frame is about 115 KB. A big static buffer fails at link time with "region `dram0_0_seg' overflowed" (§10, hardware.md).
 - Don't read a whole build log: `west build … 2>&1 | grep -E "error|warning|FLASH|dram0" | head -20`. On a failure, the first `error:` is the real one: `… 2>&1 | grep -m1 -B5 -A15 "error:"`.
-- The venv has no pip: use `uv pip install` (§2).
 - Stay on Zephyr v4.4.0 until after the workshop, even though 4.5 is out (§10, §16).
 
 ## Flashing and the console
@@ -35,7 +32,6 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - Device names are devicetree node names: `i2c scan i2c@60027000`, not `i2c1`. Tab completes them (§15 d).
 - A reply that starts with the parent's "Subcommands:" list means the command **doesn't exist** in this firmware. `kernel heap` needs `CONFIG_SYS_HEAP_RUNTIME_STATS=y`; `kernel reboot` needs `CONFIG_REBOOT=y` (§15 d, §18).
 - A driver's commands and devices appear only from the workshop step that enables it (§15 d).
-- Expected I2C addresses: 0x15 touch, 0x36 fuel gauge, 0x5a haptics, 0x6a IMU (hardware.md).
 - Before giving the learner a shell command, check it's real: `python3 -I scripts/check_docs.py --levels 4` runs every shell command the docs mention against the firmware (§18).
 
 ## Emulator
@@ -66,7 +62,3 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - Which book: `zephyr-cookbook` for Zephyr itself (Kconfig, devicetree, drivers, threads); `bare-metal-c` for what Zephyr hides (registers, linker, peripherals; STM32, so explain ideas, not register names); `arm-debugging` for debugging technique and crash analysis (Cortex-M: translate HardFault to Zephyr's fatal error); `armv8-reversing` only for the ELF format (ch. 2) and readelf/objdump (ch. 9) (§19).
 - They're copyrighted: summarise, cite `p.N (PDF M)`, quote at most a sentence. Never paste their text into the repo or send it to an outside service (§19).
 
-## Changing these docs
-
-- After changing any command in the docs: `python3 -I scripts/check_docs.py` must pass; add `--levels 1,2,4` when shell or flash commands changed. `# → output` marks expected output (§18).
-- Commit or push only when the user asks, each time.
