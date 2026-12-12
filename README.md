@@ -41,7 +41,7 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 - [x] ESP32-S3 compiler for an Intel Mac (workaround, see [Known caveat](#known-caveat-intel-mac-toolchain))
 - [x] `hacktor-workshop` cloned; `solution` and `step-01` both build with 0 warnings
 - [x] AI mentor skill, glossary, hardware notes, workshop facts
-- [x] One folder per workshop step, `hacktor-workshop/steps/step-NN`, a git repo of its own to publish on GitHub, with each step's logs inside: [step.py](.claude/skills/hacktor-watch-mentor/scripts/step.py) ([setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
+- [x] One folder per workshop step, `hacktor-workshop/steps/step-NN`, a git repo of its own, published as [costinEEST/hacktor-watch-steps](https://github.com/costinEEST/hacktor-watch-steps), with each step's logs inside: [step.py](.claude/skills/hacktor-watch-mentor/scripts/step.py) ([setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Console, build, flash and emulator output saved to dated log files named by workshop step: [logrun.py](.claude/skills/hacktor-watch-mentor/scripts/logrun.py), `emu.py --log` ([setup-log §22](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] Skill audited (2026-12-12) after Addy Osmani's *Audit Your Agent Files*: generic advice and repeated facts removed, must-hold rules enforced as permissions, repo rules moved to AGENTS.md ([setup-log §21](.claude/skills/hacktor-watch-mentor/references/setup-log.md))
 - [x] The skill reads only what each question needs (2026-12-12): SKILL.md halved, a section reader and a gotchas file, after the *Jev Engineering for Coding Agents* paper ([setup-log §20](.claude/skills/hacktor-watch-mentor/references/setup-log.md))

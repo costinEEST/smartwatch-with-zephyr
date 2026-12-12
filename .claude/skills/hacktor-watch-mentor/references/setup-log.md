@@ -1347,12 +1347,15 @@ the values from your `local.conf` (owner, watch id, Wi-Fi name and password, bro
 and MAC-made ids (`w1a2b3c`) replaced by `<owner>`, `<watch_id>`, `<ip>`, … Read them before committing: anything
 else you typed at the console stays as is. `local.conf`, build folders and `.trash/` are in `.gitignore` too.
 
-**Publishing** (a public repo; your choice of name):
+**Publishing** (a public repo; your choice of name). Done on 2026-12-12 after step 2: **https://github.com/costinEEST/hacktor-watch-steps**
 
 ```bash
 cd ~/zephyrproject/hacktor-workshop/steps
-gh repo create hacktor-watch-steps --public --source . --push
+gh repo create hacktor-watch-steps --public --description "My Hacktor Watch Zephyr workshop (ROSEdu, 2026-12-12), one folder per step, with logs and screenshots" --source . --remote origin --push
 ```
+
+GitHub then showed it public, detected the licence as GPL-3.0, and had all five commits. From then on, each step's
+commit is followed by `git push` (the repo's `main` tracks `origin/main`).
 
 The workshop code is GPL v3, so your repo must stay GPL v3: keep `LICENSE`, and the README `init` writes credits
 hacktorwatch/hacktor-workshop and says the changes are yours.
@@ -1566,7 +1569,7 @@ cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1
 ```
 
 The steps repo's history so far: "Step 1: official start (tag step-01), first build" → "Step 1: flashed the unchanged
-firmware, console check" → "Step 1 done: hello command (TODO 1.1)". It has no GitHub remote yet (§23, Publishing).
+firmware, console check" → "Step 1 done: hello command (TODO 1.1)". It was published after step 2 (§23, Publishing).
 
 **8. My own name: `local.conf`.** Not needed to start step 2 (neither is the bonus, which the guide only suggests "if
 you are ahead"), but step 2 writes the owner's name on the screen (TODO 2.3), so it was set now.
@@ -1737,3 +1740,18 @@ not done (colour, big font, a second label).
 python3 -I scripts/step.py share-logs 2
 cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 2 done: display on, hello on screen (TODO 2.1-2.3)"
 ```
+
+**9. Publish the steps repo.** Before going public, a check of what it held: 55 files, 436 KB, five commits; logs only
+as redacted copies; the screenshot shows "Hello, Costi!" (images aren't redacted); `local.conf` and raw logs in no
+commit. Then (`gh` logged in as the repo owner):
+
+```bash
+cd ~/zephyrproject/hacktor-workshop/steps
+gh repo create hacktor-watch-steps --public --description "My Hacktor Watch Zephyr workshop (ROSEdu, 2026-12-12), one folder per step, with logs and screenshots" --source . --remote origin --push
+gh repo view costinEEST/hacktor-watch-steps --json visibility,url
+gh api repos/costinEEST/hacktor-watch-steps/license --jq .license.spdx_id   # → GPL-3.0
+```
+
+Result: https://github.com/costinEEST/hacktor-watch-steps, public, GPL-3.0, steps 1 and 2. Next steps end with
+`git add -A && git commit -m "..." && git push` in `~/zephyrproject/hacktor-workshop/steps`.
+

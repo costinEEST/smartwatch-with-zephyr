@@ -47,7 +47,7 @@ one section at a time. All paths are relative to this skill folder; run the scri
   rule it in or out.
 - Board target `esp32s3_devkitc/esp32s3/procpu`; CPU Xtensa LX7, first core only.
 - Workshop firmware `~/zephyrproject/hacktor-workshop` (tags `step-01` … `step-11`, `solution`). **The learner works
-  in one folder per step**, `hacktor-workshop/steps/step-NN` (their own git repo, published on GitHub), through
+  in one folder per step**, `hacktor-workshop/steps/step-NN` (their own git repo, public at https://github.com/costinEEST/hacktor-watch-steps), through
   `python3 -I scripts/step.py start|build|flash|console N` (setup-log `23`), not on the guide's `mywatch` branch.
   The plain commands, from `~/zephyrproject`:
   build `west build -b esp32s3_devkitc/esp32s3/procpu -d build-hacktor hacktor-workshop`,
