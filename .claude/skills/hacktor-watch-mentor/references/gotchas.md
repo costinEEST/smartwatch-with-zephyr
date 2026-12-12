@@ -23,6 +23,7 @@ Each line ends with where the full story is (`§N` = `references/setup-log.md` s
 - The code of step N is in `~/zephyrproject/hacktor-workshop/steps/step-NN/`, built into `~/zephyrproject/build-step-NN`. Edit there, not in `hacktor-workshop/src/` (that's the organisers' `main`, the full solution) (§23).
 - `start N` reports files where the learner's lines lost to the official ones: if their TODO solution "disappeared", it's in `step-(N-1)`, by design (§23).
 - `steps/` is the learner's own repository: commit there (`cd …/steps`), not in `hacktor-workshop` (§23).
+- `local.conf` must only set what the current step's `Kconfig` declares: an unknown `CONFIG_HACKTOR_…` stops the build ("Aborting due to Kconfig warnings"). Steps 1–9: only the owner name; step 10 adds watch id, Wi-Fi, broker. Copy from the step's own `local.conf.example`, not from `main`'s. `step.py start` warns (§24 step 1, point 8).
 - Raw logs in `step-NN/logs/` are git-ignored on purpose (watch id, Wi-Fi name, IPs). To publish them: `step.py share-logs N`, then read `logs-shared/` before committing (§23).
 - `start N` prints CONFLICT for a file the learner renamed or removed that the organisers changed: their changes must be applied by hand, using the `git diff` it prints (§23).
 - Never `--replace` a step folder without saying so: the old one goes to `steps/.trash/`, but the learner may not know (§23).

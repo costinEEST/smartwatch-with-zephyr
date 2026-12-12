@@ -1320,6 +1320,8 @@ organisers changed between tags `step-01` and `step-02`, file by file:
 - the same lines changed by both (typically your solution of a TODO vs their official one): their version wins
   there, as with the guide's `git merge -X theirs`. It lists those files, so you can compare with your previous step;
 - your own new files come along;
+- `local.conf` is checked against the new step's `local.conf.example`: a setting the step doesn't know yet (it would
+  stop the build) gets a WARNING, and new ones to copy in (step 10: watch id, Wi-Fi, broker) get a note;
 - a file you removed or renamed that the organisers changed: reported as a **CONFLICT**, not recreated. It prints
   the `git diff` of their changes, so you can apply them to your renamed file by hand.
 
@@ -1565,3 +1567,40 @@ cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1
 
 The steps repo's history so far: "Step 1: official start (tag step-01), first build" → "Step 1: flashed the unchanged
 firmware, console check" → "Step 1 done: hello command (TODO 1.1)". It has no GitHub remote yet (§23, Publishing).
+
+**8. My own name: `local.conf`.** Not needed to start step 2 (neither is the bonus, which the guide only suggests "if
+you are ahead"), but step 2 writes the owner's name on the screen (TODO 2.3), so it was set now.
+
+The first try failed. I copied `local.conf.example` from the organisers' checkout, which is on `main` (the full
+solution), so it also set the step 10 settings (watch id, Wi-Fi, broker). Step 1's `Kconfig` only declares
+`HACKTOR_OWNER` and `HACKTOR_STEP`, and Zephyr stops on a setting it doesn't know:
+
+```text
+~/zephyrproject/hacktor-workshop/steps/step-01/local.conf:9: warning: attempt to assign the value '"w01"' to the undefined symbol HACKTOR_WATCH_ID
+~/zephyrproject/hacktor-workshop/steps/step-01/local.conf:12: warning: attempt to assign the value '"UPB-Guest"' to the undefined symbol HACKTOR_WIFI_SSID
+error: Aborting due to Kconfig warnings
+```
+
+The guide is right: at step 1 you copy **that step's** example, which has only the name; step 10 adds the other
+lines ("Copy the new lines from local.conf.example"). Which step declares what, from each tag's `Kconfig`:
+steps 1–9 `HACKTOR_OWNER`, `HACKTOR_STEP` (+ `HACKTOR_SCREENSHOT` from step 2); step 10 adds `HACKTOR_WATCH_ID`,
+`HACKTOR_WIFI_SSID`, `HACKTOR_WIFI_PSK`, `HACKTOR_MQTT_BROKER`, `HACKTOR_MQTT_PORT`. The fix:
+
+```bash
+cd ~/zephyrproject/hacktor-workshop
+sed 's/^CONFIG_HACKTOR_OWNER="Ada"/CONFIG_HACKTOR_OWNER="Costi"/' steps/step-01/local.conf.example > local.conf
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 1 -p                        # -p: first build after creating local.conf
+python3 -I scripts/step.py flash 1 /dev/cu.usbmodem14201
+python3 -I scripts/logrun.py --dir ~/zephyrproject/hacktor-workshop/steps/step-01/logs --step step-01 console -- python scripts/shell_send.py /dev/cu.usbmodem14201 "" hello
+```
+
+```text
+Hacktor Watch, step 1. Owner: Costi
+hacktor:~$ hello
+Hello from Costi's watch!
+```
+
+`local.conf` lives in `~/zephyrproject/hacktor-workshop/` (one for all steps, linked from each step folder) and is in
+no git repository. From now on `share-logs` replaces "Costi" in the logs with `<owner>`. So this can't happen again,
+`step.py start` now compares `local.conf` with the new step's example and warns before the build would fail.
