@@ -1604,3 +1604,136 @@ Hello from Costi's watch!
 `local.conf` lives in `~/zephyrproject/hacktor-workshop/` (one for all steps, linked from each step folder) and is in
 no git repository. From now on `share-logs` replaces "Costi" in the logs with `<owner>`. So this can't happen again,
 `step.py start` now compares `local.conf` with the new step's example and warns before the build would fail.
+
+**9. Keep it:** `share-logs 1` and a commit in the steps repo, "Step 1: owner name from local.conf (Costi)". The failed
+build's log keeps the example values from `main` (`w01`, `UPB-Guest`): they're the example's, not mine.
+
+### Step 2: Light up the display
+
+**1. Start the step** from my step 1:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 2
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-02 from your step-01
+official changes step-01 -> step-02: 7 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: src/main.c
+TODOs of step 2:
+src/display.c:46:	 * TODO 2.1: switch the display power on.
+src/display.c:143:	/* TODO 2.2: the frame is ready. Switch the backlight on: gpio_pin_set_dt(). */
+src/main.c:24:	 * TODO 2.3: greet yourself on the screen.
+```
+
+"Their version won" in `main.c` is my TODO 1.1 against their solution of it: they're identical, so `hello` is still
+there. No `local.conf` warning: step 2's example also has only the owner name.
+
+**2. TODO 2.1** (`src/display.c`, `display_init()`): the display has no power at boot. GPIO 18 switches the 3V3_2 rail
+(display, touch, haptics); the panel's driver is skipped at boot (`zephyr,deferred-init` in `app.overlay`) and started
+by `device_init(lcd)` right after this:
+
+```c
+	/* TODO 2.1 (done): backlight off until a frame is drawn, then the 3V3_2 rail on. */
+	ret = gpio_pin_configure_dt(&backlight, GPIO_OUTPUT_INACTIVE);
+	if (ret < 0) {
+		return ret;
+	}
+	ret = gpio_pin_configure_dt(&periph_power, GPIO_OUTPUT_ACTIVE);
+	if (ret < 0) {
+		return ret;
+	}
+	k_msleep(POWER_SETTLE_MS);
+```
+
+`backlight` and `periph_power` are `gpio_dt_spec`s from the devicetree (controller + pin + active-high/low), so the
+code never names a pin number. `GPIO_OUTPUT_ACTIVE` means "on" whatever the wiring's polarity. `k_msleep(250)` lets
+the rail settle before the panel driver talks to it.
+
+**3. TODO 2.2** (`src/display.c`, `display_wake()`): LVGL has drawn a frame into the panel's memory; light it:
+
+```c
+	/* TODO 2.2 (done): the frame is ready, make it visible. */
+	ret = gpio_pin_set_dt(&backlight, 1);
+	if (ret < 0) {
+		return ret;
+	}
+```
+
+**4. TODO 2.3** (`src/main.c`, `create_hello_screen()`): every LVGL object has a parent; the root is the screen.
+
+```c
+	/* TODO 2.3 (done): a white label with my name, in the middle of the screen. */
+	lv_obj_t *label = lv_label_create(screen);
+
+	lv_label_set_text_fmt(label, "Hello, %s!", CONFIG_HACKTOR_OWNER);
+	lv_obj_set_style_text_color(label, lv_color_white(), 0);
+	lv_obj_center(label);
+```
+
+Like the DOM: `lv_label_create(screen)` ≈ `screen.appendChild(document.createElement(...))`, then style and position
+through functions that take the object first. The `0` in the style call is the selector (default state and part).
+
+**5. Build**, with the `shot` shell command added for screenshots (`CONFIG_HACKTOR_SCREENSHOT=y` from the command
+line, so no file of the step changes; it only adds a shell command):
+
+```bash
+python3 -I scripts/step.py build 2 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0, no warnings. LVGL and the display driver make it three times bigger than step 1:
+
+```text
+           FLASH:      431520 B    8388352 B      5.14%
+     dram0_0_seg:      152496 B     399108 B     38.21%
+```
+
+**6. Flash**: "Wrote 431520 bytes at 0x00000000 in 2.5 seconds … Hash of data verified".
+
+```bash
+python3 -I scripts/step.py flash 2 /dev/cu.usbmodem14201
+```
+
+**7. Check it.** A screenshot over USB with the organisers' `tools/screenshot.py` (it types `shot`, decodes the rows
+of pixels the watch prints and writes a PNG), then the console:
+
+```bash
+D=~/zephyrproject/hacktor-workshop/steps/step-02
+mkdir -p $D/screenshots
+python3 -I scripts/logrun.py --dir $D/logs --step step-02-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 app hello @shot $D/screenshots/step02_hello.png
+python3 -I scripts/logrun.py --dir $D/logs --step step-02-dirty console -- python scripts/shell_send.py --boot 3 /dev/cu.usbmodem14201 "" app hello "device list"
+```
+
+The screenshot (480×480, `steps/step-02/screenshots/step02_hello.png` in the steps repo): a black round screen with
+"Hello, Costi!" in white in the middle. The console:
+
+```text
+Hacktor Watch, step 2. Owner: Costi
+hacktor:~$ app
+owner:   Costi (step 2)
+display: on
+hacktor:~$ hello
+Hello from Costi's watch!
+hacktor:~$ device list
+- clock (READY)
+- gpio@60004800 (READY)   DT node labels: gpio1
+- gpio@60004000 (READY)   DT node labels: gpio0
+- uart@60038000 (READY)   DT node labels: usb_serial
+- uart@60000000 (READY)   DT node labels: uart0
+- spi@60024000 (READY)    DT node labels: spi2
+- mipi_dbi (READY)
+- gc9a01@0 (READY)        DT node labels: lcd
+```
+
+New since step 1: the SPI bus (`spi2`), the MIPI-DBI layer the display driver talks through, and the GC9A01 panel
+itself (`lcd`), all READY; no `display: panel init failed`. **Done** (the guide: "your name is on the watch"). Bonus
+not done (colour, big font, a second label).
+
+**8. Keep it:**
+
+```bash
+python3 -I scripts/step.py share-logs 2
+cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 2 done: display on, hello on screen (TODO 2.1-2.3)"
+```
