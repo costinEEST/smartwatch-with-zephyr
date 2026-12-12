@@ -2857,3 +2857,276 @@ including the bolt.**
 
 Lesson: a test override must be switched off at the end of the test, in the same command list
 (`... "battery_test 7" @sleep 11 @shot ... "battery_test off"`), or it outlives the test.
+
+### Step 7: Steps
+
+**1. Start the step** from my step 6:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 7
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-07 from your step-06
+official changes step-06 -> step-07: 7 files taken as they are, 1 merged with yours
+  merged with your edits: src/main.c
+  you and the organisers changed the same lines; their version won there: src/battery.c, src/watchface.c
+  WARNING: src/battery.c is part yours, part theirs. [...]
+  WARNING: src/watchface.c is part yours, part theirs. [...]
+TODOs of step 7:
+src/imu.c:59:		 * TODO 7.2: two more register writes switch the step counter on.
+src/imu.c:75:	 * TODO 7.1: check that the chip is there and is the one we expect.
+src/imu.c:108:	 * TODO 7.3: read the step count.
+Build: step.py build 7 -p   (first build of a step: -p)
+```
+
+(The two WARNINGs are cut here; they print the same compare and take-whole commands as in Step 6, point 1.)
+
+Comparing each file with the official one (`git show step-07:src/<file> | diff - steps/step-07/src/<file>`):
+
+- `battery.c`, `battery.h`, `main.c`: my whole step 6 bonus is there (voltage, `battery_test`, "(test value)").
+  "Their version won" only replaced my TODO 6.1 solution with theirs, which does the same.
+- `watchface.c`: the 5 px minute hand, the blink constants, `battery_icon` and the `lv_timer_create(blink_timer_cb,
+  ...)` call survived, but **`blink_timer_cb()` itself didn't**: it sat next to code where theirs won. A call to a
+  function that no longer exists: the build would have failed with "undeclared". The warning pointed straight at it.
+
+This time the bonus fits the new step (step 7 doesn't touch the battery), so I put the missing function back, copied
+from `step-06/src/watchface.c`, just before the "LVGL timers run on the UI thread" comment, instead of dropping the
+bonus. A first build, before the TODOs, to prove the merge is sound:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 7 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0, no warnings (`FLASH: 464820 B`). `imu.c`, `imu.h`, `clock.c` and `display.c` match the tag.
+
+What step 7 adds:
+
+- `app.overlay`: the LSM6DSL accelerometer and gyroscope at I2C address 0x6A, with no Zephyr driver: the app talks
+  to its registers itself.
+- `src/imu.c`: register addresses and bits from the datasheet (section 9), a `setup[]` table of register writes,
+  `imu_reset_steps()`, and the three TODOs.
+- `src/watchface.c`: a shoe icon and the step count below the centre.
+
+The three TODOs, all in `imu.c`, the first "talk to a chip yourself" of the workshop:
+
+- **7.1, `imu_init()`:** read `WHO_AM_I` (register 0x0F) and check it says 0x6A: the chip is there, and it's the
+  right one.
+- **7.2, the `setup[]` table:** two more register writes: the accelerometer on (`CTRL1_XL`), then the embedded
+  functions and the pedometer (`CTRL10_C`).
+- **7.3, `imu_read_steps()`:** read the 16-bit count from two registers in one I2C transaction and put the bytes
+  together, low byte first (`sys_get_le16()`).
+
+**2. Look at the bus first**, as the guide suggests, with the shell's I2C commands (the firmware of point 1, TODOs
+not done yet):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-07
+python3 -I scripts/logrun.py --dir $D/logs --step step-07-dirty console -- python scripts/shell_send.py --boot 4 --wait 3 /dev/cu.usbmodem14201 "i2c scan i2c@60027000" "i2c read_byte i2c@60027000 0x6a 0x0f"
+```
+
+```text
+hacktor:~$ i2c scan i2c@60027000
+     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+00:             -- -- -- -- -- -- -- -- -- -- -- --
+10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+20: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+30: -- -- -- -- -- -- 36 -- -- -- -- -- -- -- -- --
+40: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+50: -- -- -- -- -- -- -- -- 58 -- 5a -- -- -- -- --
+60: -- -- -- -- -- -- -- -- -- -- 6a -- -- -- -- --
+70: -- -- -- -- -- 75 -- --
+5 devices found on i2c@60027000
+hacktor:~$ i2c read_byte i2c@60027000 0x6a 0x0f
+Output: 0x6a
+```
+
+The scan asks every address for an acknowledgement, like a ping sweep of a subnet. 0x36 is the fuel gauge of step 6,
+0x6a the IMU; 0x58, 0x5a and 0x75 are other chips on the board, presumably for later steps. The touch controller
+(0x15, step 3) is missing: it sleeps until touched and doesn't answer then. Register 0x0F of 0x6a reads 0x6a, the
+LSM6DSL's fixed identity: TODO 7.1 will do the same in C.
+
+**3. TODO 7.1** (`src/imu.c`, `imu_init()`): who are you?
+
+```c
+	/* TODO 7.1 (done): is a chip there, and is it the one we expect? */
+	ret = i2c_reg_read_byte_dt(&imu, REG_WHO_AM_I, &id);
+	if (ret < 0) {
+		printk("imu: no answer at 0x%02x: %d\n", imu.addr, ret);
+		return ret;
+	}
+	if (id != WHO_AM_I_LSM6DSL) {
+		printk("imu: WHO_AM_I is 0x%02x, expected 0x%02x\n", id, WHO_AM_I_LSM6DSL);
+		return -ENODEV;
+	}
+```
+
+Two different failures, two messages: no answer at all (wiring, address, power) or an answer from the wrong chip.
+Like checking `response.ok` and then the payload's shape before trusting a REST API.
+
+**4. TODO 7.2** (the `setup[]` table in `imu_init()`): switch the pedometer on.
+
+```c
+		{REG_CTRL3_C, CTRL3_C_BDU | CTRL3_C_IF_INC},
+		/* TODO 7.2 (done): the accelerometer first, then the pedometer that uses it. */
+		{REG_CTRL1_XL, CTRL1_XL_104HZ_2G},
+		{REG_CTRL10_C, CTRL10_C_FUNC_EN | CTRL10_C_PEDO_EN},
+```
+
+Configuration as data: an array of `{register, value}` objects and one loop that writes them in order, instead of
+three copies of the same call. `CTRL1_XL = 0x40` is the bit pattern the datasheet gives for "104 samples per second,
+±2 g"; `BIT(4) | BIT(2)` sets two flags in one byte, like `flags = PEDO | FUNC` with bitmask constants in JS. Order
+matters: the pedometer reads the accelerometer, so the accelerometer goes first.
+
+**5. TODO 7.3** (`src/imu.c`, `imu_read_steps()`): read the count.
+
+```c
+	/*
+	 * TODO 7.3 (done): both bytes in one transaction, so they belong to the same
+	 * count (CTRL3_C's BDU holds the pair still while it's read), low byte first.
+	 */
+	ret = i2c_burst_read_dt(&imu, REG_STEP_COUNTER_L, raw, sizeof(raw));
+	if (ret < 0) {
+		return ret;
+	}
+	*steps = sys_get_le16(raw);
+	return 0;
+```
+
+The count is 16 bits but a register holds 8, so it's split across 0x4B (low byte) and 0x4C (high byte).
+`sys_get_le16(raw)` is `raw[0] | (raw[1] << 8)`, what `new DataView(buf).getUint16(0, true)` does in JS (`true` =
+little-endian). Reading both in one burst, with block data update (`BDU`) set in `CTRL3_C`, avoids a torn read:
+read separately, 255 → 256 could come back as 0 or 511.
+
+**6. Build, flash, console:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 7 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 7 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-07
+python3 -I scripts/logrun.py --dir $D/logs --step step-07-dirty console -- python scripts/shell_send.py --boot 5 /dev/cu.usbmodem14201 app
+```
+
+Exit 0, no compiler warnings:
+
+```text
+           FLASH:      464892 B    8388352 B      5.54%
+     dram0_0_seg:      176760 B     399108 B     44.29%
+```
+
+Flash: "Wrote 464892 bytes at 0x00000000 in 2.5 seconds … Hash of data verified". The console:
+
+```text
+imu: LSM6DSL ready (WHO_AM_I 0x6a)
+battery: 97%
+steps:   0
+```
+
+**7. Walk.** Opening the console restarts the watch, and `imu_init()` resets the count, so the screenshot was taken
+in the same connection after a wait, while I walked with the watch on (cable in):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-07
+mkdir -p $D/screenshots
+python3 -I scripts/logrun.py --dir $D/logs --step step-07-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @sleep 90 app @shot $D/screenshots/step07_steps.png
+```
+
+The screenshot (`steps/step-07/screenshots/step07_steps.png` in the steps repo) shows the shoe and **0**. A little
+later the face showed **8**. The chip doesn't count the first steps one by one: it waits until it has seen a run of
+steps with a walking rhythm (a debounce, set in its embedded registers), then adds them all at once. That's why
+shaking it rarely fools it, and why the count can sit at 0 and then jump. My screenshot came just before the jump.
+
+**Done** (the guide: "the count on the watch goes up as you walk around the room"), seen on the watch, not in a
+screenshot. Bonus not done (distance or calories, a shell command to reset the count).
+
+**8. Bonus: the distance, a `steps_reset` command, and a bug in the start-up reset.** Of the guide's ideas, the
+distance (not calories: they need weight and pace, which the watch doesn't know) and the reset command.
+
+- `src/imu.h`: `STEP_LENGTH_CM 70` (the guide's 0.7 m) and `imu_steps_to_m()`, multiplying in 32 bits: 65535 steps
+  × 70 doesn't fit in 16.
+- `src/watchface.c`: a `distance_label` centred below the steps (y +72), same font and grey as the other readouts,
+  "54 m" under a kilometre and "1.3 km" from there, with integers only (no `%f`, as for the voltage in step 6). It's
+  updated with the count, once a second.
+- `src/main.c`: `app` prints `steps:   78 (about 0.054 km)`, and a new `steps_reset` shell command calls the
+  organisers' `imu_reset_steps()`.
+
+Accessibility: the distance has a line of its own and always carries its unit, so it can't be read as part of the
+count; the unit tells "54 m" from "1.3 km", not colour or position.
+
+**The bug.** The first test, a 100-second walk with a screenshot before and after `steps_reset`, showed 0 steps both
+times. All the registers read what the code writes, and the accelerometer works (about 1 g on one axis, the watch at
+rest):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-07
+B="i2c@60027000 0x6a"
+python3 -I scripts/logrun.py --dir $D/logs --step step-07-dirty console -- python scripts/shell_send.py --boot 5 --wait 1 /dev/cu.usbmodem14201 "i2c read_byte $B 0x10" "i2c read_byte $B 0x12" "i2c read_byte $B 0x19" "i2c read $B 0x28 6"
+```
+
+```text
+i2c read_byte i2c@60027000 0x6a 0x10
+Output: 0x40
+i2c read_byte i2c@60027000 0x6a 0x12
+Output: 0x44
+i2c read_byte i2c@60027000 0x6a 0x19
+Output: 0x14
+i2c read i2c@60027000 0x6a 0x28 6
+00000000: 50 00 51 ff ca c0                                |P.Q...           |
+```
+
+`CTRL1_XL` 0x40, `CTRL3_C` 0x44 (BDU | IF_INC), `CTRL10_C` 0x14 (FUNC_EN | PEDO_EN): as set. The last line is X, Y
+and Z, two bytes each, low byte first: Z = 0xC0CA = −16182 × 0.061 mg ≈ −0.99 g, gravity. So a walk with the count
+printed every 10 s, and a reset at the end:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+D=~/zephyrproject/hacktor-workshop/steps/step-07
+python3 -I scripts/logrun.py --dir $D/logs --step step-07-dirty console -- python scripts/shell_send.py --boot 5 --wait 10 /dev/cu.usbmodem14201 app app app app app app app app app app app app steps_reset app
+```
+
+Twelve times `steps:   0` in two minutes of walking, then `steps_reset`, and 10 s later `steps:   11`. The chip
+counts, but only after a reset made while it was already running. `imu_init()` makes its reset a fraction of a
+millisecond after switching the accelerometer on; that one sometimes doesn't take (in point 7 the same code did count
+8: a race, not a constant failure). Fix, in the organisers' `imu_init()`, with a comment: `k_msleep(100);` before
+`(void)imu_reset_steps();`, a few cycles of the embedded functions, which run at 26 Hz. The same walk with the fix
+(nine `app`s, then `steps_reset app`):
+
+```text
+imu: LSM6DSL ready (WHO_AM_I 0x6a)
+steps:   0 (about 0.000 km)
+steps:   0 (about 0.000 km)
+steps:   11 (about 0.007 km)
+steps:   22 (about 0.015 km)
+steps:   32 (about 0.022 km)
+steps:   42 (about 0.029 km)
+steps:   52 (about 0.036 km)
+steps:   65 (about 0.045 km)
+steps:   78 (about 0.054 km)
+steps_reset
+steps: reset to 0
+steps:   2 (about 0.001 km)
+```
+
+Counting from the start, about one step a second while walking in place; the first 11 arrive together (the chip's
+debounce, point 7); the reset brings it back to 0. One good run after a fix for a race isn't proof, but it's the
+first time it counted from start-up while I watched it, and the cause fits what the logs show.
+
+Build: no warnings, `FLASH: 465032 B`. Screenshots (`steps/step-07/screenshots/` in the steps repo):
+`step07_bonus.png` shows the new distance line, "0 m", from the first test, before the fix; no screenshot with a
+real distance.
+
+The JS view: a reset fired right after `start()` of something asynchronous, before it's actually running, and
+silently lost; the fix is to wait for "ready", here crudely with a fixed wait instead of an event.
