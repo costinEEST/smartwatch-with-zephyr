@@ -10,7 +10,8 @@ logs/latest_LABEL.log always points to the newest log with that label.
 Interactive programs (the serial console, the emulator) keep working: in a terminal the
 command runs under macOS's `script`, which records a terminal session. Without a terminal
 (an AI agent's shell) the output is copied line by line instead. When the command ends,
-colour codes and carriage returns are removed from the file, unless --raw is given.
+colour codes and carriage returns are removed from the file, and your home folder
+is written as ~, unless --raw is given.
 
 Usage (stdlib only), from ~/zephyrproject after `source env.sh`:
     python3 -I PATH/scripts/logrun.py console -- python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200
@@ -72,7 +73,10 @@ def clean(path: Path) -> None:
         while (fixed := re.sub(r"[^\x08]\x08", "", line, count=1)) != line:
             line = fixed
         lines[n] = line.replace("\x08", "")
-    path.write_text("\n".join(lines), encoding="utf-8")
+    text = "\n".join(lines)
+    # Hide the macOS user name in paths, so a log can be published: /Users/NAME/x -> ~/x
+    text = re.sub(re.escape(str(HOME)) + r"(?=/|\b)", "~", text)
+    path.write_text(text, encoding="utf-8")
 
 
 def new_log(folder: Path, stem: str, header: str) -> Path:
@@ -147,6 +151,9 @@ def main() -> None:
     )
     p.add_argument("label", help="what this run is: console, build, flash, emu, ...")
     p.add_argument(
+        "--step", help="step name for the file, instead of asking git (step.py sets it)"
+    )
+    p.add_argument(
         "command", nargs=argparse.REMAINDER, help="after --: the command to run"
     )
     p.add_argument(
@@ -176,7 +183,10 @@ def main() -> None:
         sys.exit(
             f"error: {cmd[0]} not found (did you `source ~/zephyrproject/env.sh`?)"
         )
-    step, describe = workshop_step(args.repo.expanduser())
+    if args.step:
+        step, describe = args.step, args.step
+    else:
+        step, describe = workshop_step(args.repo.expanduser())
     folder = args.dir.expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     now = datetime.datetime.now()
