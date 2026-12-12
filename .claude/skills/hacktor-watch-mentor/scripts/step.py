@@ -204,10 +204,11 @@ def changes(p: Paths, old: str, new: str) -> list[tuple[str, str, bool]]:
     return out
 
 
-def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
-    """Apply the official changes OLD -> NEW to DEST, keeping the learner's own edits."""
+def bring_in(p: Paths, old: str, new: str, dest: Path, prev: Path) -> None:
+    """Apply the official changes OLD -> NEW to DEST (a copy of PREV), keeping the learner's own edits."""
     updated, merged, theirs_won, kept, missing = [], [], [], [], []
     partly_yours = []  # their version won some hunks, but other edits of yours are still there
+    none_left = []  # their version won every hunk you had changed: the file is now theirs
     with tempfile.TemporaryDirectory() as tmp:
         base_f, theirs_f = Path(tmp) / "base", Path(tmp) / "theirs"
         for status, path, binary in changes(p, old, new):
@@ -271,6 +272,8 @@ def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
                 theirs_won.append(path)
                 if mine.read_bytes() != theirs:
                     partly_yours.append(path)
+                else:
+                    none_left.append(path)
             else:
                 mine.write_bytes(trial.stdout)
                 merged.append(path)
@@ -296,6 +299,14 @@ def bring_in(p: Paths, old: str, new: str, dest: Path) -> None:
             f"    {official} | diff - {dest / path}\n"
             f"  and to take the official file whole:\n    {official} > {dest / path}"
         )
+    if none_left:
+        print(
+            f"  NOTE: nothing of yours is left in {', '.join(none_left)}: their version won on every line"
+            " you changed. Fine for TODO solutions; anything else you had added there (a function, a"
+            " #define your other files use) is gone. Compare with your previous step:"
+        )
+        for path in none_left:
+            print(f"    diff {prev / path} {dest / path}")
     for path in missing:
         print(
             f"  CONFLICT: you removed or renamed {path}, and the organisers changed it in {new}. Their changes"
@@ -396,7 +407,7 @@ def cmd_start(p: Paths, args: argparse.Namespace) -> None:
 
         shutil.copytree(prev, dest, symlinks=True, ignore=top_level)
         print(f"created {dest} from your {prev.name}")
-        bring_in(p, p.tag(n - 1), tag, dest)
+        bring_in(p, p.tag(n - 1), tag, dest, prev)
     if (
         p.build(n).exists()
     ):  # firmware of the folder that was just replaced: never flash it by mistake
@@ -545,6 +556,9 @@ def redact(text: str, values: dict[str, str]) -> tuple[str, int]:
             rf"(?<!\w){re.escape(value)}(?!\w)", f"<{name.lower()}>", text
         )
         count += k
+    # logrun.py writes ~ for the home folder, but not into the log of a run that was stopped
+    text, k = re.subn(re.escape(str(HOME)) + r"(?=/|\b)", "~", text)
+    count += k
     for pattern, placeholder in [
         (r"\b(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b", "<mac>"),
         (r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "<ip>"),
@@ -575,7 +589,8 @@ def cmd_share_logs(p: Paths, args: argparse.Namespace) -> None:
         (out / log.name).write_text(text, encoding="utf-8")
         print(f"{out.name}/{log.name}: {count} replaced")
     print(
-        f"Replaced: your local.conf values ({', '.join(values) or 'none set'}), MAC and IP addresses.\n"
+        f"Replaced: your local.conf values ({', '.join(values) or 'none set'}), MAC and IP addresses,"
+        " your home folder.\n"
         f"Read the files in {out} before committing: anything else you typed at the console is in there as is."
     )
 

@@ -1324,7 +1324,9 @@ file by file:
   there, as with the guide's `git merge -X theirs`. It lists those files, so you can compare with your previous step.
   If your other edits in such a file were kept (a bonus that added new code), the result is part yours, part theirs
   and may not build: it gets a WARNING with the commands to compare it with the official file or take that whole
-  (§24, Step 5, point 1);
+  (§24, Step 5, point 1). If nothing of yours is left in it, it gets a NOTE with the `diff` against your previous
+  step: harmless for TODO solutions, but a helper you added there that other files use is gone (§24, Step 8,
+  point 1);
 - your own new files come along;
 - `local.conf` is checked against the new step's `local.conf.example`: a setting the step doesn't know yet (it would
   stop the build) gets a WARNING, and new ones to copy in (step 10: watch id, Wi-Fi, broker) get a note;
@@ -1350,7 +1352,8 @@ The log names say `step-01-dirty` while the folder has uncommitted changes.
 console prints your watch id, name, Wi-Fi network, the broker's and the watch's IP address and MAC (`~` replaces only
 your home folder, §22). To publish a step's logs, `step.py share-logs N` writes copies to `step-NN/logs-shared/` with
 the values from your `local.conf` (owner, watch id, Wi-Fi name and password, broker), MAC addresses, IPv4 addresses
-and MAC-made ids (`w1a2b3c`) replaced by `<owner>`, `<watch_id>`, `<ip>`, … Read them before committing: anything
+and MAC-made ids (`w1a2b3c`) replaced by `<owner>`, `<watch_id>`, `<ip>`, …, and your home folder by `~` (the log of a
+run that was stopped keeps it otherwise). Read them before committing: anything
 else you typed at the console stays as is. `local.conf`, build folders and `.trash/` are in `.gitignore` too.
 
 **Publishing** (a public repo; your choice of name). Done on 2026-12-12 after step 2: **https://github.com/costinEEST/hacktor-watch-steps**
