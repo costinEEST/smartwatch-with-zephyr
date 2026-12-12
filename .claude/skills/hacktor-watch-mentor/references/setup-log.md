@@ -1821,3 +1821,50 @@ stay in flash. Flash: "Wrote 499248 bytes at 0x00000000 in 2.9 seconds … Hash 
 
 The screenshot (`steps/step-02/screenshots/step02_bonus.png` in the steps repo): "Hello, Costi!" in orange, in the
 big font, a little above the middle, and "Zephyr + LVGL" in light blue below it. **Bonus done.**
+
+**11. Readability check, and a bigger subtitle.** Is it readable for people with weak eyesight? WCAG contrast ratios
+of the colours on black (relative luminance, as WCAG 2 defines it):
+
+| Text | Contrast | WCAG |
+|---|---|---|
+| orange `#FF9800` | 9.7 : 1 | AAA (needs 7 : 1) |
+| light blue `#5AC8FA` | 11.1 : 1 | AAA |
+| white (step 2 before the bonus) | 21 : 1 | maximum |
+
+Contrast is fine, and orange/blue stays distinguishable for red-green colour blindness (colour carries no meaning here
+anyway). Size is the weak point: on a 1.28-inch 240×240 panel (my assumption; the repo doesn't give the size) a pixel
+is about 0.135 mm, so the 32 px line is about 4.3 mm, but the 20 px subtitle is only about 2.7 mm, with strokes about
+2 px thick (LVGL's built-in Montserrat has no bold). That's hard at a glance with low vision. The CSS habit holds:
+make text bigger before changing its colour. `CONFIG_LV_FONT_MONTSERRAT_24=y` was already in `prj.conf`, so the
+subtitle went to 24 px, 2 px lower to keep the gap:
+
+```c
+	/* Bonus: a second label of my own, light blue, 24 px, 26 px below the middle. */
+	lv_obj_t *subtitle = lv_label_create(screen);
+
+	lv_label_set_text(subtitle, "Zephyr + LVGL");
+	lv_obj_set_style_text_color(subtitle, lv_color_hex(0x5AC8FA), 0);
+	lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_24, 0);
+	lv_obj_align(subtitle, LV_ALIGN_CENTER, 0, 26);
+```
+
+Same commands as point 10 (the screenshot overwrites `step02_bonus.png`):
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 2 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 2 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-02
+python3 -I scripts/logrun.py --dir $D/logs --step step-02-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @shot $D/screenshots/step02_bonus.png
+```
+
+Build exit 0, no warnings. 6900 bytes more: the 24 px font replaces the 20 px one, which nothing uses now:
+
+```text
+           FLASH:      506148 B    8388352 B      6.03%
+     dram0_0_seg:      152496 B     399108 B     38.21%
+```
+
+Flash: "Wrote 506148 bytes at 0x00000000 in 2.9 seconds … Hash of data verified". The screenshot: same layout, the
+subtitle clearly larger and still well inside the circle.
