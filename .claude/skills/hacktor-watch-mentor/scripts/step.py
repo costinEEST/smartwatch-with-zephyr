@@ -3,9 +3,10 @@
 
 steps/ is a git repository of its own (publish it as your GitHub repo); the organisers'
 checkout around it stays untouched on main and hides steps/ from its `git status`.
-Each step-NN folder is a complete app you can build. `start N` copies your step N-1 and
-merges in only what the organisers changed between tags step-(N-1) and step-N: where you
-and they changed the same lines, their version wins (like the guide's `git merge -X theirs`).
+Each step-NN folder is a complete app you can build. `start N` copies your step N-1
+(without its logs, screenshots and NOTES.md) and merges in only what the organisers changed
+between tags step-(N-1) and step-N: where you and they changed the same lines, their version
+wins (like the guide's `git merge -X theirs`).
 
 Usage (stdlib only), after `source ~/zephyrproject/env.sh`:
     python3 -I scripts/step.py init                  # once: create steps/ and its git repo
@@ -40,12 +41,16 @@ UPSTREAM = "https://github.com/hacktorwatch/hacktor-workshop"
 NOT_COPIED = {
     "logs",
     "logs-shared",
+    "screenshots",
+    "NOTES.md",
     "local.conf",
     "build",
-}  # per-step things a new step doesn't inherit
+}  # per-step things a new step doesn't inherit: they describe that step only
 OUTPUTS = {
     "logs",
     "logs-shared",
+    "screenshots",
+    "NOTES.md",
     "build",
 }  # not source: ignored when checking whether a build is up to date
 # Settings from local.conf that identify you, as they appear in logs.

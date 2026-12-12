@@ -1294,7 +1294,9 @@ folder you can keep, compare, rebuild and publish, with that step's logs inside:
     ├── step-01/                         a complete app: src/, prj.conf, app.overlay, …
     │   ├── local.conf -> ../../local.conf   a link, never committed
     │   ├── logs/                        console, build and flash logs of this step (§22); NOT committed
-    │   └── logs-shared/                 redacted copies to publish: `step.py share-logs N`
+    │   ├── logs-shared/                 redacted copies to publish: `step.py share-logs N`
+    │   ├── screenshots/                 PNGs of this step (`tools/screenshot.py`)
+    │   └── NOTES.md                     your own notes on this step, if you write any
     ├── step-02/
     └── …
 ~/zephyrproject/build-step-01/, build-step-02/, …   one build folder per step (~190 MB each, not in git)
@@ -1312,8 +1314,9 @@ python3 -I scripts/step.py status                # which steps exist, built / ou
 python3 -I scripts/step.py share-logs 1          # redacted copies of step-01's logs, to publish
 ```
 
-**Starting the next step.** `step.py start 2` copies your `step-01` (without its logs) and brings in only what the
-organisers changed between tags `step-01` and `step-02`, file by file:
+**Starting the next step.** `step.py start 2` copies your `step-01` (without its logs, screenshots and `NOTES.md`:
+they describe that step only) and brings in only what the organisers changed between tags `step-01` and `step-02`,
+file by file:
 
 - a file you didn't touch: the official new version;
 - a file you changed, on other lines than they did: both changes, merged (`git merge-file`);
