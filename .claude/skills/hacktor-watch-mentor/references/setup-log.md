@@ -3769,3 +3769,131 @@ went through the broker like any message.
 
 Accessibility: the receipt tells the sender the message was read, without a second channel. Not changed, but noted:
 the popup shows texts over 24 characters in 14 px, small by the step 2 check.
+
+### Step 11: a quiz on the wrist
+
+**1. Start the step** from my step 10:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 11
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-11 from your step-10
+official changes step-10 -> step-11: 3 files taken as they are, 1 merged with yours
+  merged with your edits: CMakeLists.txt
+  you and the organisers changed the same lines; their version won there: src/main.c
+  WARNING: src/main.c is part yours, part theirs. [...]
+TODOs of step 11:
+src/quiz.c:132:	 * TODO 11.2: which quadrant did the finger land on?
+src/quiz.c:209:	 * TODO 11.1: a question arrived.
+Build: step.py build 11 -p   (first build of a step: -p)
+```
+
+The smallest merge in a while: the organisers' step 11 adds `src/quiz.c` and `src/quiz.h`, one line in
+`CMakeLists.txt` (merged next to my `src/chime.c`), `quiz_init()` in `main()`, and their own answers to TODOs
+10.2-10.5 in `src/main.c`. Those are where their version won, and they took two things of mine with them:
+
+- **The read receipt** (step 10 bonus): the `on_popup_tap()` function went, because it sat right before the
+  `status_work_fn()` comment they didn't change but next to code they did; the line registering it,
+  `notify_set_tap_handler(on_popup_tap)`, went with their `network_setup();`. What stayed of mine, `reply_topic` and
+  its `snprintk()`, would have built without a warning and done nothing: an unused topic name. Only `diff` against
+  my step 10 showed it.
+- **The long alert** for a notification: their `on_notify()` vibrates with `HAPTIC_DOUBLE_CLICK`. That is the
+  quiz's "right answer" buzz now, so a message and a right answer would feel the same; I put
+  `HAPTIC_ALERT_750MS` back. (The quiz's wrong answer is the long alert too, but a message also brings a popup;
+  wrong answers come only during a quiz.)
+
+Their `on_time()` replaced mine; it also refuses a time of 0 or less and prints a message, so I kept theirs.
+`notify.c`/`notify.h` (the tap hook), `watchface.c`, the `steps_reset`/`wake_threshold` commands and
+`chime_init()` were untouched by them and came through.
+
+```bash
+python3 -I scripts/step.py build 11 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+No compiler warnings. `FLASH: 1082412 B` (12.90 %, 46 KB more than step 10: the quiz screen and a 32 px font),
+`dram0_0_seg: 345528 B` (86.58 %).
+
+**2. TODOs 11.1 and 11.2** (`src/quiz.c`).
+
+11.1, `on_question()`: the payload is `"7 4 20000"`, question id, number of options, time limit in ms.
+
+```c
+	if (sscanf(payload, "%d %d %d", &qid, &options, &limit_ms) != 3) {
+		printk("quiz: bad question '%s'\n", payload);
+		return;
+	}
+	if (options < 2 || options > MAX_OPTIONS || limit_ms < 1000 || limit_ms > 120000) {
+		printk("quiz: question out of range: %d options, %d ms\n", options, limit_ms);
+		return;
+	}
+	show_question(qid, options, limit_ms);
+```
+
+`sscanf()` returns how many numbers it read, like a regex that must fill all three groups. Anything else from the
+network is refused, not guessed at: an `options` of 9 would index past the four quadrants.
+
+11.2, `panel_pressed_cb()`: which quadrant the finger landed on.
+
+```c
+	lv_indev_get_point(lv_indev_active(), &point);
+	choice = (point.x >= SCREEN_CENTER ? 1 : 0) + (point.y >= SCREEN_CENTER ? 2 : 0);
+	if (choice >= option_count) {
+		return;
+	}
+
+	const int64_t reaction_ms = k_uptime_get() - question_shown_ms;
+
+	snprintk(payload, sizeof(payload), "%d %d %lld", question_id, choice,
+		 (long long)reaction_ms);
+	(void)net_publish(answer_topic, payload, NET_QOS_1);
+	printk("quiz: answered %c in %lld ms\n", 'A' + choice, (long long)reaction_ms);
+```
+
+The right half adds 1, the bottom half adds 2: A 0, B 1, C 2, D 3. In the DOM, `event.clientX`/`clientY` against
+the middle of the element. A tap on a quadrant that isn't offered (the black bottom half of a 2-option question) is
+ignored. The `printk()` is mine, so the console shows the answer without a broker. The panel listens for
+`LV_EVENT_PRESSED`, not `CLICKED`: the reaction time is taken when the finger lands, like `pointerdown` rather than
+`click`.
+
+**3. Build, flash, screenshots:**
+
+```bash
+python3 -I scripts/step.py build 11 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 11 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-11
+python3 -I scripts/logrun.py --dir $D/logs --step step-11-dirty console -- python $D/tools/screenshot.py /dev/cu.usbmodem14201 @sleep 3 "quiz 4 20" @sleep 4 @shot $D/screenshots/step11_quiz4.png "quiz 2 20" @sleep 4 @shot $D/screenshots/step11_quiz2.png
+```
+
+No compiler warnings, `FLASH: 1082524 B`. The shell's `quiz [options] [seconds]` shows a test question without the
+broker (question id 0). `step11_quiz4.png`: four quadrants, red A, blue B, amber C, green D, each with its letter in
+white, and the white countdown ring around the edge. `step11_quiz2.png`: A and B, the bottom half black.
+
+Accessibility: the letters mean colour is never the only cue (the projector shows the same letters), and the
+answer is confirmed by a click and by the other quadrants fading, not by colour alone. Not changed: the white
+letter on amber C is the weakest pair by contrast.
+
+**4. A tap, from the watch to the broker.** A subscriber on the laptop for `hacktor/quiz/answer/<id>` (CONNECT and
+SUBSCRIBE bytes into `nc`, as in step 10), and `quiz 4 20` then `quiz 2 20` on the watch:
+
+```text
+quiz: answered D in 3355 ms
+quiz: answered B in 3729 ms
+```
+
+The laptop received only `0 3 3355`. Not the watch's fault: my subscriber's CONNECT promised a keep-alive of 30 s
+and then sent nothing, so the broker closed it after 1.5 times that, 45 s; the B answer came at about 56 s. With
+keep-alive 0 (none), a second run, `quiz 2 30`, a tap on the black half first and then on B:
+
+```text
+quiz: answered B in 4628 ms
+```
+
+and the laptop received `0 1 4628`: question 0, choice B, 4.6 s. One answer logged, so the black half was ignored.
+
+The test answers, question 0, also reached the instructor's laptop; its quiz most likely ignores them, as no
+question 0 was running. 11.1 is tested only by the real quiz: a question on `hacktor/quiz/question` from my laptop
+would have gone to every watch in the room.
