@@ -1363,3 +1363,54 @@ Tested on a copy of the workshop repo: init; start 1; an edit to TODO 1.1's line
 `build 2 -p` (exit 0, `dram0` 37.9%, log in `step-02/logs/` named `…_step-02-dirty_build.log`); `--fresh`,
 `--replace`, errors for a missing build or step. Not tried yet: `flash`, `console` and `emu` through step.py, on a
 real watch.
+
+---
+
+## 24. Workshop day, step by step (2026-12-12)
+
+What was actually run on the real watch, in order, with the outputs. The commands run from the skill folder after
+`source ~/zephyrproject/env.sh`; the step code is in `~/zephyrproject/hacktor-workshop/steps/step-NN` (§23). Raw logs
+are in each step's `logs/` (not committed); redacted copies in `logs-shared/` are committed in the steps repo.
+
+### Step 1: Hello
+
+**Before starting:** the watch answered on `/dev/cu.usbmodem14201` and its factory firmware was backed up and verified
+(§15 g). `local.conf` didn't exist yet: fine for step 1 (no Wi-Fi), but the owner name stays the Kconfig default
+`hacker` until `hacktor-workshop/local.conf` sets `CONFIG_HACKTOR_OWNER`.
+
+**1. Create the step folder.**
+
+```bash
+python3 -I scripts/step.py start 1
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-01 from the official step-01
+note: ~/zephyrproject/hacktor-workshop/local.conf doesn't exist yet: the firmware builds offline (radio off)
+TODOs of step 1:
+src/main.c:25: * TODO 1.1: add a shell command called "hello" that answers with
+```
+
+At this tag `src/main.c` has a `main()` that prints one line and returns (the shell keeps running in its own thread),
+and the TODO 1.1 comment below it.
+
+**2. Build it unchanged** (first build of a step: `-p`):
+
+```bash
+python3 -I scripts/step.py build 1 -p
+```
+
+Exit code 0, no warnings, about one minute. The memory summary at the end of the log:
+
+```text
+           FLASH:      143472 B    8388352 B      1.71%
+     dram0_0_seg:       61304 B     399108 B     15.36%
+```
+
+**3. Keep the starting point** in the steps repo, so later diffs show only my own work. `share-logs` first, so the
+build log goes in as a redacted copy (it had nothing to redact: no `local.conf` values, MACs or IPs):
+
+```bash
+python3 -I scripts/step.py share-logs 1
+cd ~/zephyrproject/hacktor-workshop/steps && git add -A && git commit -m "Step 1: official start (tag step-01), first build"
+```
