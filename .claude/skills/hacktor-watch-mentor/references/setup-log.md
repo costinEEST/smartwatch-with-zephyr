@@ -3545,3 +3545,227 @@ clock with it, back to the build time), the watch left alone, and **at 17:00 it 
 Accessibility: the time can now be felt, not only seen, for someone who can't see the display or isn't looking at
 it. Not done: telling *which* hour (a pulse per hour, like a repeater watch). A sequence holds only 8 slots, effects
 and pauses together, so it would take several sequences one after the other.
+
+### Step 10: Wi-Fi, time and notifications
+
+**1. Start the step** from my step 9:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py start 10
+```
+
+```text
+created ~/zephyrproject/hacktor-workshop/steps/step-10 from your step-09
+official changes step-09 -> step-10: 6 files taken as they are, 0 merged with yours
+  you and the organisers changed the same lines; their version won there: CMakeLists.txt, app.overlay, prj.conf, src/haptic.c, src/main.c, src/watchface.c
+  WARNING: src/main.c is part yours, part theirs. [...]
+  WARNING: src/watchface.c is part yours, part theirs. [...]
+  NOTE: nothing of yours is left in CMakeLists.txt, app.overlay, prj.conf, src/haptic.c: their version won on every line you changed. [...]
+note: step-10's local.conf.example has new settings: CONFIG_HACKTOR_MQTT_BROKER, CONFIG_HACKTOR_WATCH_ID, CONFIG_HACKTOR_WIFI_PSK, CONFIG_HACKTOR_WIFI_SSID.
+      Copy them from ~/zephyrproject/hacktor-workshop/steps/step-10/local.conf.example into ~/zephyrproject/hacktor-workshop/local.conf, then build with -p.
+TODOs of step 10:
+src/main.c:37:	 * TODO 10.2: set the clock from the network.
+src/main.c:53:	 * TODO 10.3: a notification arrived.
+src/main.c:87:	 * TODO 10.4: tell the net module which messages you want.
+src/main.c:124:	/* TODO 10.5: call network_setup() here. */
+Build: step.py build 10 -p   (first build of a step: -p)
+```
+
+The biggest merge so far: the organisers changed six of the files I had touched. What each message meant:
+
+- **NOTE, `app.overlay`, `prj.conf`, `haptic.c`:** only my TODO 9.x solutions, replaced by theirs. Harmless.
+- **NOTE, `CMakeLists.txt`:** not harmless. My `src/chime.c` line (the step 9 bonus) was in the hunk where they
+  added `net.c` and `notify.c`. Without it, `chime_init()` would be an undefined reference at link time.
+- **WARNING, `main.c`:** `#include "chime.h"` and my `app` lines (battery test, distance, voltage) survived, but the
+  `chime_init()` call and the `steps_reset` and `wake_threshold` commands (steps 7 and 8) were gone: they sat where
+  the organisers put the network code.
+- **WARNING, `watchface.c`:** the calls survived (`show_distance()`, the blink timer), but `show_distance()`, the
+  distance label and `blink_timer_cb()` themselves didn't: the build would have stopped.
+
+All three warnings were right; the note's wording ("fine for TODO solutions; anything else is gone") pointed at
+exactly the one that mattered. I put each missing piece back, copied from `step-09`, into the merged files: the
+commands after `SHELL_CMD_REGISTER(app, ...)`, `chime_init()` after the boot click, the distance label after the step
+row, `show_distance()` and `blink_timer_cb()` where they were, and `src/chime.c` in `CMakeLists.txt`. Then the
+first build of the step:
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 10 -p -- -DCONFIG_HACKTOR_SCREENSHOT=y
+```
+
+Exit 0. `FLASH: 1035360 B`, more than twice step 9: Wi-Fi, the network stack and MQTT. Two warnings, both expected
+until the TODOs are done: `'network_setup' defined but not used` and `'on_time' defined but not used`.
+
+What step 10 adds:
+
+- `prj.conf`, `app.overlay`: Wi-Fi, the network stack, MQTT, and the radio switched on.
+- `local.conf.example`: four new settings, the watch id, the Wi-Fi name and password, and the broker's address.
+- `src/net.c` (provided): Wi-Fi and MQTT on their own thread, the **net thread**. It puts each incoming message in a
+  queue, and the UI thread calls the handler, so handlers may use LVGL freely. LVGL isn't thread-safe; the JS
+  picture is a Web Worker that can't touch the DOM and `postMessage`s to the main thread instead.
+- `src/notify.c` (provided): the popup.
+- `src/main.c`: the TODOs.
+
+MQTT: every device connects to one server, the **broker** (the instructor's laptop, `1883` the standard port),
+publishes on topics like `hacktor/notify/all` and subscribes to the ones it wants, like a pub/sub event bus with the
+broker in the middle. The messages are plain text: `hacktor/time` carries `1796817550 120` (Unix seconds and the UTC
+offset in minutes).
+
+The TODOs, all in `main.c` except the first:
+
+- **10.1, `local.conf`:** the new settings. The broker the organisers gave: `<broker>` (an address on the room's network), port 1883 (the
+  default, so only the address goes in).
+- **10.2, `on_time()`:** parse the two numbers with `strtoll()` and call `clock_set()`.
+- **10.3, `on_notify()`:** show the text, vibrate, keep the display on.
+- **10.4 and 10.5:** subscribe to the topics in `network_setup()`, and call it from `main()`.
+
+**2. TODO 10.1, `local.conf`.** The new settings from `local.conf.example` (the values in `local.conf`, which git
+ignores):
+
+- `CONFIG_HACKTOR_WATCH_ID="costi"`. The guide says to take it from the sticker; mine has none. `Costi` would have
+  been refused: `net.c` accepts only lowercase letters and digits, at most 12, and otherwise makes an id from the MAC
+  (`w` and the last three bytes in hex), which would also be unique. `share-logs` replaces the id with `<watch_id>`.
+- `CONFIG_HACKTOR_WIFI_SSID="UPB-Guest"` and `CONFIG_HACKTOR_WIFI_PSK=""`: an open network, no password.
+- `CONFIG_HACKTOR_MQTT_BROKER="<broker>"`: the address the organisers gave, an address on the room's network; the
+  port is the default, 1883.
+
+Then `step.py build 10 -p`: the settings are Kconfig values, read only when the build is configured.
+
+**3. TODOs 10.2-10.5** (`src/main.c`).
+
+10.2, `on_time()`: the payload is text, `"1796817550 120"`.
+
+```c
+	char *end;
+	const long long unix_s = strtoll(payload, &end, 10);
+
+	if (end == payload) {
+		return;
+	}
+
+	const char *rest = end;
+	const long offset_min = strtol(rest, &end, 10);
+
+	if (end == rest) {
+		return;
+	}
+	clock_set(unix_s, (int)offset_min);
+```
+
+`strtoll()` stops at the space and says where (`end`); `strtol()` goes on from there. JS would write
+`const [s, off] = payload.split(" ").map(Number)` and check for `NaN`; here an unchanged `end` means "no number".
+A payload that isn't two numbers leaves the clock alone instead of setting it to 1970.
+
+10.3, `on_notify()`:
+
+```c
+	notify_show(payload);
+	(void)haptic_play(HAPTIC_ALERT_750MS);
+	power_stay_awake(NOTIFY_SHOW_MS + 1000);
+```
+
+The long alert, not a click: a message should feel different from the boot click and the hourly chime (step 9).
+`power_stay_awake()` because the watch may have been dark when the message came.
+
+10.4 and 10.5: `net_subscribe()` for `hacktor/time` (`on_time`), `hacktor/notify/all` and `notify_topic`, which is
+`hacktor/notify/<id>` (both `on_notify`); then `network_setup()` in `main()` after `display_start()`. Like
+`bus.on(topic, handler)` before `bus.connect()`.
+
+**4. Build, flash, console:**
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 10 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 10 /dev/cu.usbmodem14201
+D=~/zephyrproject/hacktor-workshop/steps/step-10
+python3 -I scripts/logrun.py --dir $D/logs --step step-10-dirty console -- python scripts/shell_send.py --boot 25 --wait 3 /dev/cu.usbmodem14201 app "wifi status"
+```
+
+No compiler warnings now. `FLASH: 1035984 B`, and `dram0_0_seg: 345304 B`, **86.52 %** of the RAM: the Wi-Fi stack's
+buffers, almost double step 9. Worth remembering if step 11 runs short of memory. The console:
+
+```text
+Hacktor Watch, step 10. Owner: <owner>, id: <watch_id>
+<inf> net: joining Wi-Fi 'UPB-Guest'
+<inf> net: Wi-Fi up, address <ip>
+<inf> net: connecting to MQTT broker <ip>:1883 as '<watch_id>'
+<inf> net: MQTT connected
+owner:   <owner> (id <watch_id>, step 10)
+clock:   2026-12-12 17:19:24 (from the network)
+mqtt:    connected
+```
+
+Wi-Fi up 3 s after boot that time, 10 s another time. The bootloader's `SHA-256 comparison failed` … `Attempting to
+boot anyway...` isn't new: it's in every console log since step 1, a field of the image header that Zephyr's build
+doesn't fill.
+
+**5. Check it.** In the room:
+
+- **The projector** listed my id: the watch publishes `hacktor/status/<id>` every 10 s.
+- **The face** (`steps/step-10/screenshots/step10_face.png` in the steps repo): the Wi-Fi icon lit, left of the
+  centre.
+- **The popup without the network:** `notify Hello there` in the console (`step10_notify.png`): a bell, the text in
+  white on dark blue, and the long alert.
+- **A message through the broker:** I didn't know whether the instructor had sent one, so I sent one to my own watch
+  only, on `hacktor/notify/<id>` (not `all`: that would buzz every watch in the room). The guide's
+  `tools/notify.py` needs `paho-mqtt`; instead, a few lines of Python write the MQTT bytes, CONNECT and PUBLISH, a few
+  bytes each, and `nc` sends them, under its own client id (the same id as the watch would make the broker
+  disconnect the watch):
+
+  ```text
+  cd ~/zephyrproject/hacktor-workshop/steps/step-10
+  python3 -I tools/mqtt_bytes.py hacktor/notify/<id> "Hello from my laptop" <id>-laptop | nc -w 2 <broker> 1883
+  ```
+
+  Why `nc` and not Python's own socket: Python got `No route to host`, although `nc` reached the broker. Most likely
+  macOS's Local Network privacy setting, which blocks programs that weren't granted access to the local network;
+  the system's `nc` is allowed. The broker answered `20 02 00 00`, a CONNACK with code 0, "accepted".
+
+  The first try, with a screenshot, showed no popup: the screenshot tool restarts the watch, Wi-Fi took about 10 s
+  that time, and a QoS 0 message sent while the watch is offline is simply gone. A subscriber on `hacktor/#` from the
+  laptop then showed the message passing through the broker, and **sent to the running watch, it showed the popup
+  and buzzed.**
+
+Done: Wi-Fi and MQTT up, the id on the projector, the time from the network, a message shown with a buzz. Every watch
+buzzing for the instructor's message I can't confirm: I don't know whether one was sent; `hacktor/notify/all` goes
+through the same `on_notify()`.
+
+**6. Bonus: a message from the laptop, and a read receipt when the popup is tapped.** Both of the guide's ideas.
+The first is point 5's test: a message from my laptop through the broker, to my own watch rather than a
+neighbour's (that needs their id and their OK). The script is in the steps repo, `steps/step-10/tools/mqtt_bytes.py`,
+standard library only, sent with `nc`.
+
+The second: the watch answers when the popup is tapped.
+
+- `src/notify.c`/`notify.h`: `notify_set_tap_handler(fn)`. The popup already closed on `LV_EVENT_CLICKED`; now it
+  first calls `fn` with the text it showed (`lv_label_get_text()`). A callback, like
+  `popup.addEventListener("click", ...)`, so `notify.c` doesn't need to know about MQTT.
+- `src/main.c`: `on_popup_tap()` publishes `seen: <text>` on `hacktor/reply/<id>`, a topic of its own, so it can't
+  confuse the instructor's tools. QoS 1: the broker confirms it got it (`net.c` sends it once, without resending).
+  A read receipt.
+
+```bash
+source ~/zephyrproject/env.sh
+cd ~/Desktop/github/smartwatch-with-zephyr/.claude/skills/hacktor-watch-mentor
+python3 -I scripts/step.py build 10 -- -DCONFIG_HACKTOR_SCREENSHOT=y
+python3 -I scripts/step.py flash 10 /dev/cu.usbmodem14201
+```
+
+No compiler warnings (`FLASH: 1036016 B`, `dram0_0_seg: 345368 B`, 86.53 %). The test: a subscriber on the laptop
+for `hacktor/reply/<id>` (the same byte-building idea, `CONNECT` and `SUBSCRIBE`, piped into `nc`), and on the watch
+`notify Tap me please` from the console, 25 s after the restart so that Wi-Fi and MQTT were up. I tapped the popup:
+
+```text
+<inf> net: MQTT connected
+hacktor:~$ notify Tap me please
+```
+
+The laptop received `hacktor/reply/<id>` with `seen: Tap me please`. A popup the console showed, but the receipt
+went through the broker like any message.
+
+Accessibility: the receipt tells the sender the message was read, without a second channel. Not changed, but noted:
+the popup shows texts over 24 characters in 14 px, small by the step 2 check.
