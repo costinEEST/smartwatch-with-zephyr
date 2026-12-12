@@ -10,7 +10,19 @@ mentor skill, offline copies of the course pages, and a fully documented toolcha
 | **When / where** | Saturday 2026-12-12, 10:00–18:00 · UPB ACS, Corp EG, Splaiul Independenței 313, București |
 | **Workshop guide** | https://ocw.cs.pub.ro/courses/si/workshops/hacktor ([offline copy](.claude/skills/hacktor-watch-mentor/references/ocw/si/workshops/hacktor.md)) |
 | **Firmware repo** | https://github.com/hacktorwatch/hacktor-workshop (cloned at `~/zephyrproject/hacktor-workshop`) |
+| **My workshop code** | https://github.com/costinEEST/hacktor-watch-steps (one folder per step, see below) |
 | **Stack** | ESP32-S3 · Zephyr **v4.4.0** · LVGL 9.5 · C · west · Wi-Fi + MQTT |
+
+### Two repositories
+
+| Repository | What it holds |
+|---|---|
+| **smartwatch-with-zephyr** (this one) | Everything around the code: the setup log with every command and its output ([setup-log.md](.claude/skills/hacktor-watch-mentor/references/setup-log.md); §24 is the workshop day, step by step), the AI mentor skill for Claude Code and Codex, offline copies of the course pages, datasheet notes, and the helper scripts (`step.py`, `logrun.py`, `shell_send.py`, `emu.py`, `check_docs.py`, …). No firmware of mine. |
+| **[hacktor-watch-steps](https://github.com/costinEEST/hacktor-watch-steps)** | The firmware I wrote at the workshop: one folder per step (`step-01/`, `step-02/`, …), each a complete Zephyr app you can build, with that step's logs (personal details replaced) and screenshots. GPL v3, based on [hacktorwatch/hacktor-workshop](https://github.com/hacktorwatch/hacktor-workshop). |
+
+They work together: [`step.py`](.claude/skills/hacktor-watch-mentor/scripts/step.py) here creates and builds the step
+folders there ([setup-log §23](.claude/skills/hacktor-watch-mentor/references/setup-log.md)), and setup-log §24 here
+explains what each step's code does and how it was checked.
 
 ---
 
